@@ -17,36 +17,14 @@ class TopChromeRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // On a phone the title and artist live under the cover, so the top bar only
-    // names the playlist the queue was started from.
+    // The cover page owns every piece of track metadata now, so the phone bar
+    // is an empty spacer that keeps the artwork where it is.
     if (MediaQuery.sizeOf(context).width < 600) {
-      final queueTitle = ref.watch(
-        playerControllerProvider.select((s) => s.queueTitle),
-      );
-      final label = queueTitle?.trim() ?? '';
       return PlayerPullHandle(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(28, 8, 28, 4),
-          child: SizedBox(
-            height: 36,
-            child: Center(
-              child: label.isEmpty
-                  ? const SizedBox.shrink()
-                  : Text(
-                      label,
-                      key: const ValueKey('player-header-source'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: playerInk(context),
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        height: 1.05,
-                      ),
-                    ),
-            ),
-          ),
+        child: SizedBox(
+          height: 48,
+          width: double.infinity,
+          key: const ValueKey('player-header-spacer'),
         ),
       );
     }

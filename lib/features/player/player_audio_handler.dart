@@ -408,6 +408,7 @@ class PlayerAudioHandler extends BaseAudioHandler with SeekHandler {
     _queueIndex = queueIndex;
     _currentMediaItem = item;
     mediaItem.add(item);
+    PlaybackCache.instance.markPlaying(item);
     final cachedAudio = await PlaybackCache.instance.lookup(item);
     final resolvedDuration = await _loadSourceBounded(
       cachedAudio == null ? sourceUri : Uri.file(cachedAudio.path),

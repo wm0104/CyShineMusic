@@ -253,7 +253,6 @@ class PlayerState {
     this.queueIndex = -1,
     this.playbackMode = PlayerPlaybackMode.sequence,
     this.error,
-    this.queueTitle,
   });
 
   final PlayerTrack? track;
@@ -272,7 +271,6 @@ class PlayerState {
   final PlayerPlaybackMode playbackMode;
   final String? error;
   /// Playlist the current queue was started from, shown in the top bar.
-  final String? queueTitle;
 
   bool get hasTrack => track != null;
   bool get buffering =>
@@ -295,7 +293,6 @@ class PlayerState {
     int? queueIndex,
     PlayerPlaybackMode? playbackMode,
     Object? error = _unset,
-    Object? queueTitle = _unset,
   }) {
     return PlayerState(
       track: identical(track, _unset) ? this.track : track as PlayerTrack?,
@@ -315,9 +312,6 @@ class PlayerState {
       queueIndex: queueIndex ?? this.queueIndex,
       playbackMode: playbackMode ?? this.playbackMode,
       error: identical(error, _unset) ? this.error : error as String?,
-      queueTitle: identical(queueTitle, _unset)
-          ? this.queueTitle
-          : queueTitle as String?,
     );
   }
 

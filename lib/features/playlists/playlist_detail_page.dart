@@ -1135,9 +1135,6 @@ class _PlaylistDetailPageState extends ConsumerState<PlaylistDetailPage> {
     }
   }
 
-  String? get _queueTitle =>
-      _playlistById(ref.read(localPlaylistsProvider), widget.playlistId)?.name;
-
   Future<void> _playAll(List<DownloadHistoryEntry> queue) async {
     if (queue.isEmpty) return;
     final first = queue.first;
@@ -1149,7 +1146,7 @@ class _PlaylistDetailPageState extends ConsumerState<PlaylistDetailPage> {
     openPlayer(context, returnLocation: _resolvedReturnLocation);
     await ref
         .read(playerControllerProvider.notifier)
-        .playFromPlaylistQueue(first, queue, title: _queueTitle);
+        .playFromPlaylistQueue(first, queue);
   }
 
   Future<void> _confirmUnfavorite(LocalPlaylist playlist) async {
@@ -1214,7 +1211,6 @@ class _PlaylistDetailPageState extends ConsumerState<PlaylistDetailPage> {
         .playFromPlaylistQueue(
           selectedQueue.first,
           selectedQueue,
-          title: _queueTitle,
         );
   }
 
@@ -1317,7 +1313,7 @@ class _PlaylistDetailPageState extends ConsumerState<PlaylistDetailPage> {
     unawaited(
       ref
           .read(playerControllerProvider.notifier)
-          .playFromPlaylistQueue(first, queue, title: _queueTitle),
+          .playFromPlaylistQueue(first, queue),
     );
   }
 
@@ -1344,7 +1340,7 @@ class _PlaylistDetailPageState extends ConsumerState<PlaylistDetailPage> {
     openPlayer(context, returnLocation: _resolvedReturnLocation);
     await ref
         .read(playerControllerProvider.notifier)
-        .playFromPlaylistQueue(entry, queue, title: _queueTitle);
+        .playFromPlaylistQueue(entry, queue);
   }
 
   Future<void> _removeTrack(
