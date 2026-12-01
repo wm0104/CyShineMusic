@@ -136,7 +136,10 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
                     Expanded(
                       child: showEmpty
                           ? const _EmptyPlayer()
-                          : const _NowPlayingBody(),
+                          : _NowPlayingBody(
+                              onOpenArtist: () => unawaited(_openArtist()),
+                              openingArtist: _openingArtist,
+                            ),
                     ),
                   ],
                 ),
@@ -150,7 +153,13 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
 }
 
 class _NowPlayingBody extends ConsumerStatefulWidget {
-  const _NowPlayingBody();
+  const _NowPlayingBody({
+    required this.onOpenArtist,
+    required this.openingArtist,
+  });
+
+  final VoidCallback onOpenArtist;
+  final bool openingArtist;
 
   @override
   ConsumerState<_NowPlayingBody> createState() => _NowPlayingBodyState();
@@ -346,6 +355,8 @@ class _NowPlayingBodyState extends ConsumerState<_NowPlayingBody> {
                           child: AlbumPage(
                             phoneLandscape: phoneLandscape,
                             onOpenLyrics: _openLyricsPage,
+                            onOpenArtist: widget.onOpenArtist,
+                            openingArtist: widget.openingArtist,
                           ),
                         ),
                       ),

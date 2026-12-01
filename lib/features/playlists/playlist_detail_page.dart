@@ -1208,7 +1208,10 @@ class _PlaylistDetailPageState extends ConsumerState<PlaylistDetailPage> {
     openPlayer(context, returnLocation: _resolvedReturnLocation);
     await ref
         .read(playerControllerProvider.notifier)
-        .playFromPlaylistQueue(selectedQueue.first, selectedQueue);
+        .playFromPlaylistQueue(
+          selectedQueue.first,
+          selectedQueue,
+        );
   }
 
   Future<void> _removeSelectedVisible(

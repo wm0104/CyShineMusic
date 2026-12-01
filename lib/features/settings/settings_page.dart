@@ -28,6 +28,7 @@ import '../songs/local_song_scan_cache.dart';
 import '../update/app_update_prompt.dart';
 import '../update/app_update_section.dart';
 import 'widgets/color_picker_sheet.dart';
+import 'widgets/clear_cache_row.dart';
 import 'widgets/color_style_row.dart';
 import 'widgets/custom_theme_sheet.dart';
 import 'widgets/discovery_source_order_sheet.dart';
@@ -452,6 +453,7 @@ class SettingsPage extends ConsumerWidget {
                               trailing: Symbols.chevron_right,
                               onTap: () => _openBackupSettings(context, ref),
                             ),
+                            const ClearMusicCacheRow(),
                             DebugModeRow(
                               value: settings.debugMode,
                               onChanged: (value) => ref

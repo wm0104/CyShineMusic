@@ -1417,7 +1417,9 @@ class PlayerController extends StateNotifier<PlayerState>
     _queueIndex = -1;
     _playOrder = const [];
     _playOrderCursor = -1;
-    if (syncState) _syncQueueAvailability();
+    if (syncState) {
+      _syncQueueAvailability();
+    }
   }
 
   void _rebuildPlayOrder({required int anchorIndex, int? forcedNextIndex}) {

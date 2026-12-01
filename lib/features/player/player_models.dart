@@ -270,6 +270,7 @@ class PlayerState {
   final int queueIndex;
   final PlayerPlaybackMode playbackMode;
   final String? error;
+  /// Playlist the current queue was started from, shown in the top bar.
 
   bool get hasTrack => track != null;
   bool get buffering =>

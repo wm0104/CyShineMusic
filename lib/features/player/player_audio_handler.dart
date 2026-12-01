@@ -13,6 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../../core/playback/playback_cache.dart';
 import '../../core/services/app_logger.dart';
 import '../../core/ui/cover_image_source.dart';
 import 'media_item_copy.dart';
@@ -407,10 +408,15 @@ class PlayerAudioHandler extends BaseAudioHandler with SeekHandler {
     _queueIndex = queueIndex;
     _currentMediaItem = item;
     mediaItem.add(item);
+    PlaybackCache.instance.markPlaying(item);
+    final cachedAudio = await PlaybackCache.instance.lookup(item);
     final resolvedDuration = await _loadSourceBounded(
-      sourceUri,
+      cachedAudio == null ? sourceUri : Uri.file(cachedAudio.path),
       formatHint: item.extras?['quality']?.toString(),
     );
+    if (cachedAudio == null && resolvedDuration != null) {
+      unawaited(PlaybackCache.instance.store(item, sourceUri));
+    }
     _trackTransitionActive = false;
     _clearTransitionSnapshot();
     _updateDuration(resolvedDuration);

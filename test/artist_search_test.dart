@@ -383,8 +383,9 @@ class _ArtistPlayer extends PlayerController {
   @override
   Future<void> playFromPlaylistQueue(
     DownloadHistoryEntry entry,
-    List<DownloadHistoryEntry> songs,
-  ) async {
+    List<DownloadHistoryEntry> songs, {
+    String? title,
+  }) async {
     selectedSong = entry.musicId;
     queue = songs.map((e) => e.musicId).toList();
   }

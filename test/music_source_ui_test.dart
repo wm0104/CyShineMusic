@@ -196,6 +196,60 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('long press opens the read-only source detail dialog', (
+    tester,
+  ) async {
+    final record = MusicSourceRecord(
+      id: 'detail-source',
+      name: '详情音源',
+      description: '四平台并行解析',
+      author: 'Tester',
+      homepage: 'example.com/source',
+      version: '3.0.0',
+      origin: 'https://example.com/source.js',
+      importedAt: DateTime.utc(2026, 8, 1),
+      updatedAt: DateTime.utc(2026, 8, 1),
+      capabilities: const {
+        MusicSource.kw: [Quality.k128],
+      },
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: Scaffold(
+          body: MusicSourceCard(
+            record: record,
+            enabled: true,
+            priority: 1,
+            busy: false,
+            activating: false,
+            onToggle: (_) {},
+            onDelete: () {},
+          ),
+        ),
+      ),
+    );
+
+    await tester.longPress(find.byType(ListTile));
+    await tester.pumpAndSettle();
+
+    expect(find.text('音源详情'), findsOneWidget);
+    expect(find.text('复制地址'), findsOneWidget);
+    expect(find.textContaining('当前版本：3.0.0'), findsOneWidget);
+    final selectableTexts = tester
+        .widgetList<SelectableText>(find.byType(SelectableText))
+        .map((widget) => widget.data)
+        .toList();
+    expect(selectableTexts, contains('四平台并行解析'));
+    expect(selectableTexts, contains('https://example.com/source.js'));
+
+    await tester.tap(find.widgetWithText(FilledButton, '关闭'));
+    await tester.pumpAndSettle();
+    expect(find.text('音源详情'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('enabled source shows fallback priority and can be disabled', (
     tester,
   ) async {

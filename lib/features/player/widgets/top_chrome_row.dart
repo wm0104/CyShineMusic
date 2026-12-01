@@ -17,6 +17,17 @@ class TopChromeRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // The cover page owns every piece of track metadata now, so the phone bar
+    // is an empty spacer that keeps the artwork where it is.
+    if (MediaQuery.sizeOf(context).width < 600) {
+      return PlayerPullHandle(
+        child: SizedBox(
+          height: 48,
+          width: double.infinity,
+          key: const ValueKey('player-header-spacer'),
+        ),
+      );
+    }
     final trackMetadata = ref.watch(
       playerControllerProvider.select(
         (s) =>
@@ -63,15 +74,23 @@ class TopChromeRow extends ConsumerWidget {
                               onTap: openingArtist ? null : onOpenArtist,
                               child: ConstrainedBox(
                                 constraints: const BoxConstraints(minHeight: 28),
-                                child: Align(alignment: Alignment.centerLeft,
+                                child: Align(
+                                  alignment: Alignment.centerLeft,
                                   child: Text(
                                     key: const ValueKey('player-header-artist'),
-                                    trackMetadata.artist?.trim().isNotEmpty == true
-                                        ? trackMetadata.artist!.trim() : '未知歌手',
-                                    maxLines: 1, overflow: TextOverflow.ellipsis,
+                                    trackMetadata.artist?.trim().isNotEmpty ==
+                                            true
+                                        ? trackMetadata.artist!.trim()
+                                        : '未知歌手',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
-                                      color: playerMuted(context).withValues(alpha: 0.78),
-                                      fontSize: 13, fontWeight: FontWeight.w400, height: 1.05,
+                                      color: playerMuted(
+                                        context,
+                                      ).withValues(alpha: 0.78),
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w400,
+                                      height: 1.05,
                                     ),
                                   ),
                                 ),
