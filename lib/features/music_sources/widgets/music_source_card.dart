@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
 
 import '../../../core/music_sources/music_source_models.dart';
+import '../music_source_detail_dialog.dart';
 
 class MusicSourceCard extends StatelessWidget {
   const MusicSourceCard({
@@ -76,6 +77,12 @@ class MusicSourceCard extends StatelessWidget {
               tileColor: cardColor,
               selectedTileColor: cardColor,
               onTap: busy ? null : () => onToggle(!enabled),
+              onLongPress: () => showMusicSourceDetailDialog(
+                context,
+                record: record,
+                enabled: enabled,
+                priority: priority,
+              ),
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: 14,
                 vertical: 10,
