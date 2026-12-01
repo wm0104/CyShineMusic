@@ -525,7 +525,11 @@ class _Player extends PlayerController {
   final played = <DownloadHistoryEntry>[];
   final queues = <List<DownloadHistoryEntry>>[];
   @override
-  Future<void> playFromPlaylistQueue(DownloadHistoryEntry entry, List<DownloadHistoryEntry> songs) async {
+  Future<void> playFromPlaylistQueue(
+    DownloadHistoryEntry entry,
+    List<DownloadHistoryEntry> songs, {
+    String? title,
+  }) async {
     played.add(entry);
     queues.add(List.of(songs));
   }

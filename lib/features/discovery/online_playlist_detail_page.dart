@@ -593,7 +593,11 @@ class _OnlinePlaylistDetailPageState
     final api = ref.read(musicApiProvider);
 
     openPlayer(context, returnLocation: _returnLocation);
-    final playback = player.playFromPlaylistQueue(entry, queue);
+    final playback = player.playFromPlaylistQueue(
+      entry,
+      queue,
+      title: playlist.name,
+    );
     if (tracks == null && playlist.hasMoreTracks && !_album) {
       unawaited(
         _expandOnlinePlaylistQueue(

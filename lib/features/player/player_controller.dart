@@ -652,9 +652,10 @@ class PlayerController extends StateNotifier<PlayerState>
 
   Future<void> playFromPlaylistQueue(
     DownloadHistoryEntry entry,
-    List<DownloadHistoryEntry> queue,
-  ) {
-    return _playFromQueue(entry, queue);
+    List<DownloadHistoryEntry> queue, {
+    String? title,
+  }) {
+    return _playFromQueue(entry, queue, title: title);
   }
 
   /// Replaces a playlist queue after its remaining tracks finish loading,
@@ -690,8 +691,9 @@ class PlayerController extends StateNotifier<PlayerState>
 
   Future<void> _playFromQueue(
     DownloadHistoryEntry entry,
-    List<DownloadHistoryEntry> queue,
-  ) async {
+    List<DownloadHistoryEntry> queue, {
+    String? title,
+  }) async {
     _pendingRestoredSession = null;
     _cancelCrossfade();
     _queue = _playableQueue(queue);
@@ -705,6 +707,7 @@ class PlayerController extends StateNotifier<PlayerState>
       state = state.copyWith(error: '歌曲不可播放');
       return;
     }
+    state = state.copyWith(queueTitle: title);
     await _playQueueEntry(_queue[_queueIndex]);
   }
 
@@ -1417,7 +1420,10 @@ class PlayerController extends StateNotifier<PlayerState>
     _queueIndex = -1;
     _playOrder = const [];
     _playOrderCursor = -1;
-    if (syncState) _syncQueueAvailability();
+    if (syncState) {
+      state = state.copyWith(queueTitle: null);
+      _syncQueueAvailability();
+    }
   }
 
   void _rebuildPlayOrder({required int anchorIndex, int? forcedNextIndex}) {

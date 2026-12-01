@@ -310,10 +310,14 @@ void main() {
       tester.getSize(coverLyrics).height,
       closeTo(kLyricFontSizeDefault * 0.8 * 1.75 * 3 + 12, 0.5),
     );
-    // The pane sits under the album caption instead of covering it.
+    // The pane sits between the cover and the title, flush with the cover.
+    final coverRect = tester.getRect(find.byType(SpinningCoverArt));
+    final paneRect = tester.getRect(coverLyrics);
+    expect(paneRect.width, closeTo(coverRect.width, 0.5));
+    expect(paneRect.top, greaterThanOrEqualTo(coverRect.bottom));
     expect(
-      tester.getRect(coverLyrics).top,
-      greaterThanOrEqualTo(tester.getRect(find.text('测试专辑')).bottom),
+      tester.getRect(find.byKey(const ValueKey('player-header-title'))).top,
+      greaterThanOrEqualTo(paneRect.bottom),
     );
 
     controller.setStateForTest(
@@ -367,8 +371,8 @@ void main() {
       lyrics: lyrics,
     );
     expect(find.byKey(const ValueKey('player-cover-lyrics')), findsOneWidget);
-    final liftedCoverTop = tester.getTopLeft(
-      find.byKey(const ValueKey('player-cover-menu-button')),
+    final liftedTitleTop = tester.getTopLeft(
+      find.byKey(const ValueKey('player-header-title')),
     );
 
     await tester.tap(find.byKey(const ValueKey('player-cover-menu-button')));
@@ -379,10 +383,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('player-cover-lyrics')), findsNothing);
-    final centeredCoverTop = tester.getTopLeft(
-      find.byKey(const ValueKey('player-cover-menu-button')),
+    final centeredTitleTop = tester.getTopLeft(
+      find.byKey(const ValueKey('player-header-title')),
     );
-    expect(centeredCoverTop.dy, greaterThan(liftedCoverTop.dy));
+    expect(centeredTitleTop.dy, lessThan(liftedTitleTop.dy));
     expect(tester.takeException(), isNull);
   });
 
@@ -499,9 +503,21 @@ void main() {
     );
     await _pumpUi(tester);
 
-    final viewport = find.byType(KaraokeLyricsView);
-    final edgeFade = find.byKey(const ValueKey('karaoke-lyrics-edge-fade'));
-    final list = find.byKey(const ValueKey('karaoke-lyrics-list'));
+    final lyricsClip = find.byKey(
+      const ValueKey('player-compact-lyrics-clip'),
+    );
+    final viewport = find.descendant(
+      of: lyricsClip,
+      matching: find.byType(KaraokeLyricsView),
+    );
+    final edgeFade = find.descendant(
+      of: lyricsClip,
+      matching: find.byKey(const ValueKey('karaoke-lyrics-edge-fade')),
+    );
+    final list = find.descendant(
+      of: lyricsClip,
+      matching: find.byKey(const ValueKey('karaoke-lyrics-list')),
+    );
     expect(
       find.byKey(const ValueKey('player-compact-lyrics-clip')),
       findsOneWidget,

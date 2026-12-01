@@ -17,6 +17,39 @@ class TopChromeRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // On a phone the title and artist live under the cover, so the top bar only
+    // names the playlist the queue was started from.
+    if (MediaQuery.sizeOf(context).width < 600) {
+      final queueTitle = ref.watch(
+        playerControllerProvider.select((s) => s.queueTitle),
+      );
+      final label = queueTitle?.trim() ?? '';
+      return PlayerPullHandle(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(28, 8, 28, 4),
+          child: SizedBox(
+            height: 36,
+            child: Center(
+              child: label.isEmpty
+                  ? const SizedBox.shrink()
+                  : Text(
+                      label,
+                      key: const ValueKey('player-header-source'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: playerInk(context),
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                        height: 1.05,
+                      ),
+                    ),
+            ),
+          ),
+        ),
+      );
+    }
     final trackMetadata = ref.watch(
       playerControllerProvider.select(
         (s) =>
@@ -63,15 +96,23 @@ class TopChromeRow extends ConsumerWidget {
                               onTap: openingArtist ? null : onOpenArtist,
                               child: ConstrainedBox(
                                 constraints: const BoxConstraints(minHeight: 28),
-                                child: Align(alignment: Alignment.centerLeft,
+                                child: Align(
+                                  alignment: Alignment.centerLeft,
                                   child: Text(
                                     key: const ValueKey('player-header-artist'),
-                                    trackMetadata.artist?.trim().isNotEmpty == true
-                                        ? trackMetadata.artist!.trim() : '未知歌手',
-                                    maxLines: 1, overflow: TextOverflow.ellipsis,
+                                    trackMetadata.artist?.trim().isNotEmpty ==
+                                            true
+                                        ? trackMetadata.artist!.trim()
+                                        : '未知歌手',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
-                                      color: playerMuted(context).withValues(alpha: 0.78),
-                                      fontSize: 13, fontWeight: FontWeight.w400, height: 1.05,
+                                      color: playerMuted(
+                                        context,
+                                      ).withValues(alpha: 0.78),
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w400,
+                                      height: 1.05,
                                     ),
                                   ),
                                 ),

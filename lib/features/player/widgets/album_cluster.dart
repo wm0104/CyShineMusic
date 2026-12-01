@@ -22,7 +22,6 @@ const double _portraitLyricRows = 3;
 /// The portrait pane sits in a narrower column than the lyrics page, so it
 /// renders the same view at a slightly smaller type size.
 const double _portraitLyricScale = 0.8;
-const double _coverLyricsBottomInset = 20;
 
 class AlbumPage extends ConsumerWidget {
   const AlbumPage({
@@ -30,11 +29,15 @@ class AlbumPage extends ConsumerWidget {
     this.wide = false,
     this.phoneLandscape = false,
     this.onOpenLyrics,
+    this.onOpenArtist,
+    this.openingArtist = false,
   });
 
   final bool wide;
   final bool phoneLandscape;
   final VoidCallback? onOpenLyrics;
+  final VoidCallback? onOpenArtist;
+  final bool openingArtist;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -69,6 +72,9 @@ class AlbumPage extends ConsumerWidget {
         !wide && onOpenLyrics != null && miniLyricsEnabled && player.lyricsReady;
     // Height of the three-row portrait pane, derived from the lyric settings so
     // it grows with the type size instead of clipping it.
+    // The compact chrome only exists on a phone; when the top bar still shows
+    // the title there, the cover page must not add a second copy of it.
+    final compactChrome = MediaQuery.sizeOf(context).width < 600;
     final portraitLyricHeight =
         lyricFontSize * _portraitLyricScale * 1.75 * _portraitLyricRows + 12;
 
@@ -159,47 +165,136 @@ class AlbumPage extends ConsumerWidget {
         final resolvedCoverSize = coverSize
             .clamp(160.0, maxCoverSize)
             .toDouble();
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            Center(
-              child: Transform.translate(
-                offset: Offset(
-                  0,
-                  showLyrics ? -portraitLyricHeight * 0.5 : 0,
+        return SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
+          padding: EdgeInsets.symmetric(vertical: wide ? 8 : 4),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              artwork(resolvedCoverSize),
+              if (showLyrics) ...[
+                const SizedBox(height: 10),
+                SizedBox(
+                  key: const ValueKey('player-cover-lyrics'),
+                  width: resolvedCoverSize,
+                  height: portraitLyricHeight,
+                  child: ClipRect(
+                    child: MediaQuery(
+                      data: MediaQuery.of(context).copyWith(
+                        textScaler: const TextScaler.linear(
+                          _portraitLyricScale,
+                        ),
+                      ),
+                      child: KaraokeLyricsView(
+                        key: const ValueKey('player-cover-lyrics-view'),
+                        lyrics: lyrics,
+                        showTranslation: false,
+                        horizontalPadding: 0,
+                      ),
+                    ),
+                  ),
                 ),
-                child: SingleChildScrollView(
-                  physics: const BouncingScrollPhysics(),
-                  padding: EdgeInsets.symmetric(vertical: wide ? 8 : 12),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [artwork(resolvedCoverSize), metadata],
+              ],
+              if (!wide && compactChrome)
+                _PortraitTrackInfo(
+                  track: track,
+                  width: resolvedCoverSize,
+                  onOpenArtist: onOpenArtist,
+                  openingArtist: openingArtist,
+                ),
+              SizedBox(
+                width: resolvedCoverSize,
+                child: TrackChangeSwitcher(
+                  transitionKey: metadataKey,
+                  incomingOffset: const Offset(0.12, 0),
+                  child: track == null
+                      ? const SizedBox(height: 30)
+                      : _AlbumMetadata(
+                          track: track,
+                          padding: const EdgeInsets.only(top: 6),
+                          leftAligned: true,
+                        ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _PortraitTrackInfo extends StatelessWidget {
+  const _PortraitTrackInfo({
+    required this.track,
+    required this.width,
+    this.onOpenArtist,
+    this.openingArtist = false,
+  });
+
+  final PlayerTrack? track;
+  final double width;
+  final VoidCallback? onOpenArtist;
+  final bool openingArtist;
+
+  @override
+  Widget build(BuildContext context) {
+    final title = track?.title.trim() ?? '';
+    final artist = track?.artist.trim() ?? '';
+    return SizedBox(
+      width: width,
+      child: Padding(
+        padding: const EdgeInsets.only(top: 18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              height: 24,
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  title.isEmpty ? '未知歌曲' : title,
+                  key: const ValueKey('player-header-title'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: playerInk(context),
+                    fontSize: 18,
+                    fontWeight: FontWeight.w500,
+                    height: 1.05,
                   ),
                 ),
               ),
             ),
-            if (showLyrics)
-              Positioned(
-                key: const ValueKey('player-cover-lyrics'),
-                left: 0,
-                right: constraints.maxWidth * 0.14,
-                bottom: _coverLyricsBottomInset,
-                height: portraitLyricHeight,
-                child: MediaQuery(
-                  data: MediaQuery.of(context).copyWith(
-                    textScaler: const TextScaler.linear(_portraitLyricScale),
-                  ),
-                  child: KaraokeLyricsView(
-                    key: const ValueKey('player-cover-lyrics-view'),
-                    lyrics: lyrics,
-                    showTranslation: false,
-                    horizontalPadding: 0,
+            Material(
+              color: Colors.transparent,
+              child: InkWell(
+                key: const ValueKey('player-open-artist'),
+                borderRadius: BorderRadius.circular(4),
+                onTap: openingArtist ? null : onOpenArtist,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 28),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      artist.isEmpty ? '未知歌手' : artist,
+                      key: const ValueKey('player-header-artist'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: playerMuted(context).withValues(alpha: 0.78),
+                        fontSize: 13,
+                        fontWeight: FontWeight.w400,
+                        height: 1.05,
+                      ),
+                    ),
                   ),
                 ),
               ),
+            ),
           ],
-        );
-      },
+        ),
+      ),
     );
   }
 }
@@ -316,10 +411,15 @@ class _LoadingAlbumArtwork extends ConsumerWidget {
 }
 
 class _AlbumMetadata extends ConsumerWidget {
-  const _AlbumMetadata({required this.track, required this.padding});
+  const _AlbumMetadata({
+    required this.track,
+    required this.padding,
+    this.leftAligned = false,
+  });
 
   final PlayerTrack track;
   final EdgeInsets padding;
+  final bool leftAligned;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -334,7 +434,7 @@ class _AlbumMetadata extends ConsumerWidget {
         text,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        textAlign: TextAlign.center,
+        textAlign: leftAligned ? TextAlign.start : TextAlign.center,
         style: TextStyle(
           color: playerMuted(context).withValues(alpha: 0.78),
           fontSize: 15,

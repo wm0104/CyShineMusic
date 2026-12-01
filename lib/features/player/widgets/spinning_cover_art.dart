@@ -91,7 +91,7 @@ class _SpinningCoverArtState extends ConsumerState<SpinningCoverArt>
     );
     final normalized = CoverImageSource.normalizeUrl(
       widget.track.coverUrl,
-      size: 700,
+      size: 1200,
     );
     return RepaintBoundary(
       child: RotationTransition(
@@ -137,15 +137,22 @@ class PlayerArtworkImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Decode at the size the cover is actually painted (screen width times the
+    // device pixel ratio) so the artwork is not upscaled from a small decode.
+    final decodeSize =
+        (MediaQuery.sizeOf(
+                  context,
+                ).width *
+                MediaQuery.devicePixelRatioOf(context))
+            .clamp(600.0, 1600.0)
+            .round();
     if (bytes != null && bytes!.isNotEmpty) {
-      // Same decode target as the songs list covers so both share one
-      // ResizeImage cache entry instead of decoding the artwork twice.
       return Image.memory(
         bytes!,
         fit: BoxFit.cover,
         gaplessPlayback: true,
-        cacheWidth: 480,
-        cacheHeight: 480,
+        cacheWidth: decodeSize,
+        cacheHeight: decodeSize,
       );
     }
     if (url == null || url!.isEmpty) return placeholder;
@@ -155,8 +162,8 @@ class PlayerArtworkImage extends StatelessWidget {
       fit: BoxFit.cover,
       fadeInDuration: animate ? AppMotion.long : Duration.zero,
       fadeOutDuration: animate ? AppMotion.medium : Duration.zero,
-      memCacheWidth: 480,
-      memCacheHeight: 480,
+      memCacheWidth: decodeSize,
+      memCacheHeight: decodeSize,
       placeholder: (_, _) => placeholder,
       errorWidget: (_, _, _) => placeholder,
     );
