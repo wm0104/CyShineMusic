@@ -32,7 +32,9 @@ class AlbumPage extends ConsumerWidget {
     super.key,
     this.wide = false,
     this.phoneLandscape = false,
-    this.fullscreenCover = false,
+    this.hideCover = false,
+    this.lyricShadow = false,
+    this.coverKey,
     this.onOpenLyrics,
     this.onOpenArtist,
     this.openingArtist = false,
@@ -40,7 +42,16 @@ class AlbumPage extends ConsumerWidget {
 
   final bool wide;
   final bool phoneLandscape;
-  final bool fullscreenCover;
+
+  /// True while the full-screen layer owns the artwork, including the
+  /// expand/collapse transition, so the inline copy never doubles it.
+  final bool hideCover;
+
+  /// Only the full-screen cover page turns this on.
+  final bool lyricShadow;
+
+  /// Measures the inline artwork for the expand/collapse animation.
+  final Key? coverKey;
   final VoidCallback? onOpenLyrics;
   final VoidCallback? onOpenArtist;
   final bool openingArtist;
@@ -103,7 +114,7 @@ class AlbumPage extends ConsumerWidget {
           size: size,
           wide: wide,
           showShadow: !phoneLandscape,
-          showImage: !fullscreenCover,
+          showImage: !hideCover,
         );
 
         if (phoneLandscape) {
@@ -220,6 +231,7 @@ class AlbumPage extends ConsumerWidget {
                       showTranslation: false,
                       horizontalPadding: 0,
                       lineVerticalPadding: portrait ? _portraitLyricLinePadding : 11,
+                      lyricShadow: lyricShadow,
                     ),
                   ),
                 ),
@@ -391,6 +403,7 @@ class _AlbumArtwork extends ConsumerWidget {
         : 'album-artwork:${track.id}:${track.coverUrl ?? ''}:'
               '${identityHashCode(track.coverBytes)}';
     return SizedBox.square(
+      key: coverKey,
       dimension: size,
       // The tap recognizer coexists with the parent's vertical
       // pull recognizer, so dragging still dismisses the page.

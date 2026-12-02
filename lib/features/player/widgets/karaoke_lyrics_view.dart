@@ -34,6 +34,7 @@ class KaraokeLyricsView extends ConsumerStatefulWidget {
     this.edgeFadeEnabled = true,
     this.horizontalPadding = playerContentInset,
     this.lineVerticalPadding = 11,
+    this.lyricShadow = false,
   });
 
   final KaraokeLyrics lyrics;
@@ -41,6 +42,9 @@ class KaraokeLyricsView extends ConsumerStatefulWidget {
   final bool edgeFadeEnabled;
   final double horizontalPadding;
   final double lineVerticalPadding;
+
+  /// Full-screen cover only: adds shadow behind the mini lyrics.
+  final bool lyricShadow;
 
   @override
   ConsumerState<KaraokeLyricsView> createState() => _KaraokeLyricsViewState();
@@ -725,6 +729,7 @@ class _KaraokeLyricsViewState extends ConsumerState<KaraokeLyricsView>
                 blurSuppressed: _blurSuppressed,
                 showTranslation: widget.showTranslation,
                 verticalPadding: widget.lineVerticalPadding,
+                shadow: widget.lyricShadow,
                 anchorMs: _anchorMs,
                 playing: _playing,
                 buffering: _buffering,

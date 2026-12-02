@@ -442,6 +442,87 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('cover mode grows continuously and follows the pager', (
+    tester,
+  ) async {
+    await _pumpPlayer(
+      tester,
+      size: const Size(430, 932),
+      track: const PlayerTrack(
+        id: 'tx:cover-swipe',
+        kind: PlayerTrackKind.remote,
+        title: '封面滑动',
+        artist: '测试歌手',
+        album: '测试专辑',
+        sourceLabel: 'QQ',
+        qualityLabel: '320k',
+      ),
+      lyrics: _timedLyrics(4),
+      position: const Duration(seconds: 12),
+    );
+    final capsule = find.byKey(const ValueKey('player-cover-mode'));
+    final backdrop = find.byKey(const ValueKey('player-fullscreen-cover'));
+    final transition = find.byKey(const ValueKey('player-cover-transition'));
+    final pager = find.byKey(const ValueKey('player-compact-pager'));
+
+    await tester.tap(capsule);
+    await tester.pump();
+    expect(transition, findsOneWidget);
+    expect(backdrop, findsNothing);
+    await tester.pumpAndSettle();
+    expect(transition, findsNothing);
+    expect(backdrop, findsOneWidget);
+
+    await tester.drag(pager, const Offset(-360, 0));
+    await tester.pumpAndSettle();
+    expect(backdrop, findsNothing);
+    expect(find.byType(SpinningCoverArt), findsNothing);
+    expect(find.text('半屏'), findsNothing);
+
+    await tester.drag(pager, const Offset(360, 0));
+    await tester.pumpAndSettle();
+    expect(backdrop, findsOneWidget);
+    expect(find.text('半屏'), findsOneWidget);
+    expect(find.byType(SpinningCoverArt), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('fullscreen mini lyrics gain a shadow, the half pane does not', (
+    tester,
+  ) async {
+    await _pumpPlayer(
+      tester,
+      size: const Size(430, 932),
+      track: const PlayerTrack(
+        id: 'tx:cover-shadow',
+        kind: PlayerTrackKind.remote,
+        title: '歌词阴影',
+        artist: '测试歌手',
+        album: '测试专辑',
+        sourceLabel: 'QQ',
+        qualityLabel: '320k',
+      ),
+      lyrics: _timedLyrics(3),
+      position: const Duration(seconds: 12),
+    );
+    final capsule = find.byKey(const ValueKey('player-cover-mode'));
+
+    bool miniLyricsHaveShadow() => tester
+        .widgetList<DefaultTextStyle>(
+          find.descendant(
+            of: find.byKey(const ValueKey('player-cover-lyrics-view')),
+            matching: find.byType(DefaultTextStyle),
+          ),
+        )
+        .any((style) => (style.style.shadows?.length ?? 0) == 2);
+
+    expect(miniLyricsHaveShadow(), isFalse);
+    await tester.tap(capsule);
+    await tester.pumpAndSettle();
+    expect(miniLyricsHaveShadow(), isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('lyric size pill opens a live style sheet', (tester) async {
     await _pumpLyricsPanel(
       tester,

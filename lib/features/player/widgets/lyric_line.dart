@@ -15,6 +15,20 @@ import 'player_control_color.dart';
 import 'player_palette.dart';
 
 const double _kLyricSelectionHorizontalPadding = 18;
+
+/// Level 3 preview: a tight shadow keeps glyphs legible on bright artwork,
+/// and the soft one separates them from busy print.
+const List<Shadow> _kFullscreenLyricShadows = [
+  Shadow(color: Color(0x99000000), offset: Offset(0, 1), blurRadius: 1.2),
+  Shadow(color: Color(0x73000000), offset: Offset(0, 2.5), blurRadius: 5),
+];
+
+/// Inactive lines are already blurred; a full-strength shadow would read as a
+/// dark halo, so they get a lighter pair.
+const List<Shadow> _kFullscreenLyricShadowsMuted = [
+  Shadow(color: Color(0x59000000), offset: Offset(0, 1), blurRadius: 1.2),
+  Shadow(color: Color(0x40000000), offset: Offset(0, 2), blurRadius: 4),
+];
 const double _kLyricInactiveScale = 0.95;
 const Duration _kLyricFocusInDuration = Duration(milliseconds: 600);
 const Duration _kLyricFocusOutDuration = Duration(milliseconds: 500);
@@ -142,6 +156,7 @@ class LyricLineTile extends ConsumerWidget {
     required this.blurSuppressed,
     required this.showTranslation,
     this.verticalPadding = 11,
+    this.shadow = false,
     required this.anchorMs,
     required this.playing,
     required this.buffering,
@@ -156,6 +171,9 @@ class LyricLineTile extends ConsumerWidget {
   final ValueListenable<bool> blurSuppressed;
   final bool showTranslation;
   final double verticalPadding;
+
+  /// Only the full-screen cover's mini lyrics enable this.
+  final bool shadow;
   final ValueListenable<int> anchorMs;
   final ValueListenable<bool> playing;
   final ValueListenable<bool> buffering;
@@ -192,6 +210,9 @@ class LyricLineTile extends ConsumerWidget {
       fontVariations: [FontVariation.weight(font.weight)],
       height: 1.20,
       letterSpacing: 0,
+      shadows: shadow
+          ? (active ? _kFullscreenLyricShadows : _kFullscreenLyricShadowsMuted)
+          : null,
     );
     final subStyle = TextStyle(
       color: ink,
@@ -201,6 +222,9 @@ class LyricLineTile extends ConsumerWidget {
       fontVariations: [FontVariation.weight(font.translationWeight)],
       height: 1.30,
       letterSpacing: 0,
+      shadows: shadow
+          ? (active ? _kFullscreenLyricShadows : _kFullscreenLyricShadowsMuted)
+          : null,
     );
 
     final translation = line.translation?.trim();
