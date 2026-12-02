@@ -273,15 +273,19 @@ void main() {
   });
 
   testWidgets('cover page lyrics reuse the lyrics page view', (tester) async {
+    tester.view.padding = const FakeViewPadding(top: 59, bottom: 34);
+    addTearDown(tester.view.resetPadding);
     const lyrics = KaraokeLyrics([
       KaraokeLyricLine(startMs: 0, endMs: 3000, text: '第一句歌词'),
       KaraokeLyricLine(startMs: 3000, endMs: 6000, text: '第二句歌词'),
       KaraokeLyricLine(startMs: 6000, endMs: 9000, text: '第三句歌词'),
       KaraokeLyricLine(startMs: 9000, endMs: 12000, text: '第四句歌词'),
+      KaraokeLyricLine(startMs: 12000, endMs: 15000, text: '第五句歌词'),
+      KaraokeLyricLine(startMs: 15000, endMs: 18000, text: '第六句歌词'),
     ]);
     final controller = await _pumpPlayer(
       tester,
-      size: const Size(390, 844),
+      size: const Size(430, 932),
       track: const PlayerTrack(
         id: 'tx:mini-lyrics',
         kind: PlayerTrackKind.remote,
@@ -308,12 +312,13 @@ void main() {
     expect(find.byType(KaraokeLineText), findsWidgets);
     expect(
       tester.getSize(coverLyrics).height,
-      closeTo(kLyricFontSizeDefault * 0.8 * 1.75 * 3 + 12, 0.5),
+      closeTo((kLyricFontSizeDefault * 0.8 * 1.2 + 16) * 5 + 12, 0.5),
     );
-    // The pane sits between the cover and the title, flush with the cover.
+    // The pane sits between the cover and the title, aligned with the title.
     final coverRect = tester.getRect(find.byType(SpinningCoverArt));
     final paneRect = tester.getRect(coverLyrics);
-    expect(paneRect.width, closeTo(coverRect.width, 0.5));
+    final titleRect = tester.getRect(find.byKey(const ValueKey('player-header-title')));
+    expect(paneRect.left, closeTo(titleRect.left, 0.5));
     expect(paneRect.top, greaterThanOrEqualTo(coverRect.bottom));
     expect(
       tester.getRect(find.byKey(const ValueKey('player-header-title'))).top,
@@ -351,6 +356,8 @@ void main() {
   testWidgets('cover menu switch hides the cover lyric pane immediately', (
     tester,
   ) async {
+    tester.view.padding = const FakeViewPadding(top: 20);
+    addTearDown(tester.view.resetPadding);
     const lyrics = KaraokeLyrics([
       KaraokeLyricLine(startMs: 0, endMs: 3000, text: '第一句歌词'),
       KaraokeLyricLine(startMs: 3000, endMs: 6000, text: '第二句歌词'),
@@ -358,7 +365,7 @@ void main() {
     ]);
     await _pumpPlayer(
       tester,
-      size: const Size(390, 844),
+      size: const Size(375, 667),
       track: const PlayerTrack(
         id: 'tx:toggle-mini-lyrics',
         kind: PlayerTrackKind.remote,
@@ -371,7 +378,11 @@ void main() {
       lyrics: lyrics,
     );
     expect(find.byKey(const ValueKey('player-cover-lyrics')), findsOneWidget);
-    final liftedTitleTop = tester.getTopLeft(
+    expect(
+      tester.getRect(find.text('测试专辑')).bottom,
+      lessThan(tester.getRect(find.byType(Slider)).top),
+    );
+    final titleTopWithLyrics = tester.getTopLeft(
       find.byKey(const ValueKey('player-header-title')),
     );
 
@@ -383,10 +394,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('player-cover-lyrics')), findsNothing);
-    final centeredTitleTop = tester.getTopLeft(
+    final titleTopWithoutLyrics = tester.getTopLeft(
       find.byKey(const ValueKey('player-header-title')),
     );
-    expect(centeredTitleTop.dy, lessThan(liftedTitleTop.dy));
+    expect(titleTopWithoutLyrics, titleTopWithLyrics);
     expect(tester.takeException(), isNull);
   });
 

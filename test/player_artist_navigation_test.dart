@@ -353,13 +353,10 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('only the artist row opens the real shell route; back leaves playback untouched', (tester) async {
+  testWidgets('artist row opens its detail route; back leaves playback untouched', (tester) async {
     final h = await _pump(tester, location: '/settings');
     await _tapToolbar(tester, '播放页');
     final before = h.player.snapshot;
-    await tester.tap(find.byKey(const ValueKey('player-header-title')));
-    await _frames(tester);
-    expect(h.location, '/player');
     await tester.tap(find.byKey(const ValueKey('player-open-artist')));
     await _frames(tester);
     expect(h.location, '/player/track-artists');

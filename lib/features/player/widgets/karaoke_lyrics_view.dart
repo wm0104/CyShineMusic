@@ -33,12 +33,14 @@ class KaraokeLyricsView extends ConsumerStatefulWidget {
     required this.showTranslation,
     this.edgeFadeEnabled = true,
     this.horizontalPadding = playerContentInset,
+    this.lineVerticalPadding = 11,
   });
 
   final KaraokeLyrics lyrics;
   final bool showTranslation;
   final bool edgeFadeEnabled;
   final double horizontalPadding;
+  final double lineVerticalPadding;
 
   @override
   ConsumerState<KaraokeLyricsView> createState() => _KaraokeLyricsViewState();
@@ -722,6 +724,7 @@ class _KaraokeLyricsViewState extends ConsumerState<KaraokeLyricsView>
                 distance: distance,
                 blurSuppressed: _blurSuppressed,
                 showTranslation: widget.showTranslation,
+                verticalPadding: widget.lineVerticalPadding,
                 anchorMs: _anchorMs,
                 playing: _playing,
                 buffering: _buffering,

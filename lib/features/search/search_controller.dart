@@ -109,6 +109,9 @@ class SearchState {
 }
 
 class SearchController extends Notifier<SearchState> {
+  SearchController({MusicSource? defaultSource}) : _defaultSource = defaultSource;
+
+  final MusicSource? _defaultSource;
   Object? _activeRequest;
   MusicSource? _songSource;
   final Map<SearchQuery, SearchResponse> _responseCache =
@@ -154,7 +157,7 @@ class SearchController extends Notifier<SearchState> {
       },
     );
     ref.listen<MusicSource>(selectedDiscoverySourceProvider, (previous, next) {
-      if (state.isSearchActive) return;
+      if (_defaultSource != null || state.isSearchActive) return;
       final source = _defaultSearchSource();
       if (state.source == source) return;
       state = state.copyWith(source: source);
@@ -400,10 +403,9 @@ class SearchController extends Notifier<SearchState> {
   MusicSource _defaultSearchSource([Set<MusicSource>? enabledSources]) {
     final enabled =
         enabledSources ?? ref.read(settingsProvider).enabledSearchSources;
-    final discoverySource = ref.read(selectedDiscoverySourceProvider);
-    return enabled.contains(discoverySource)
-        ? discoverySource
-        : MusicSource.all;
+    final source =
+        _defaultSource ?? ref.read<MusicSource>(selectedDiscoverySourceProvider);
+    return enabled.contains(source) ? source : MusicSource.all;
   }
 }
 
