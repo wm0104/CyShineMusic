@@ -20,6 +20,8 @@ import 'package:cy_shine_music/features/shell/shell_navigation.dart';
 import 'package:cy_shine_music/features/shell/widgets/bottom_toolbar.dart';
 import 'package:cy_shine_music/features/shell/widgets/dual_capsule_bottom_navigation.dart';
 import 'package:cy_shine_music/features/shell/widgets/mini_player_bar.dart';
+import 'package:cy_shine_music/features/shell/widgets/playback_glyph.dart';
+import 'package:cy_shine_music/features/shell/widgets/toolbar_capsule.dart';
 import 'package:cy_shine_music/features/songs/songs_toolbar_state.dart';
 import 'package:cy_shine_music/router.dart';
 import 'package:cy_shine_music/theme/app_theme.dart';
@@ -70,6 +72,61 @@ void main() {
     expect(harness.controller.snapshot.playing, isTrue);
     expect(tester.takeException(), isNull);
     await tester.pump(const Duration(seconds: 4));
+  });
+
+  testWidgets('hidden player toolbar stops playback animations', (tester) async {
+    final harness = await _pumpApp(tester, native: false);
+    final settings = ProviderScope.containerOf(
+      tester.element(find.byType(AppShell)),
+    ).read(settingsProvider.notifier);
+    await settings.setFlowingLightEnabled(false);
+    await settings.setShowMiniLyrics(false);
+    await settings.setSquareAlbumCoverEnabled(true);
+    await _pumpUi(tester);
+
+    final waveBuilder = find.descendant(
+      of: find.byType(AnimatedPlaybackGlyph),
+      matching: find.byType(AnimatedBuilder),
+    );
+    final wave = tester.widget<AnimatedBuilder>(waveBuilder).animation
+        as Animation<double>;
+    final border = find.descendant(
+      of: find.byType(ToolbarCapsule),
+      matching: find.byType(TweenAnimationBuilder<double>),
+    );
+    final visibleWave = wave.value;
+    await tester.pump(const Duration(milliseconds: 40));
+    expect(wave.value, isNot(visibleWave));
+    expect(border, findsOneWidget);
+
+    await tester.tap(find.byTooltip('播放页'));
+    await _pumpUi(tester);
+    expect(harness.location, '/player');
+    final hiddenWave = wave.value;
+    harness.controller.seed(_playing.copyWith(
+      position: const Duration(seconds: 90),
+    ));
+    await tester.pump(const Duration(milliseconds: 40));
+    await tester.pump(const Duration(milliseconds: 40));
+    expect(wave.value, hiddenWave);
+    expect(border, findsNothing);
+
+    await tester.binding.handlePopRoute();
+    for (var i = 0; i < 120 && border.evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(border, findsOneWidget);
+    final tween = tester.widget<TweenAnimationBuilder<double>>(border).tween;
+    expect(tween.begin, 0.5);
+    expect(tween.end, 0.5);
+    await _pumpUi(tester);
+    expect(harness.location, '/settings');
+    expect(tester.widget<AnimatedBuilder>(waveBuilder).animation, same(wave));
+    final resumedWave = wave.value;
+    await tester.pump(const Duration(milliseconds: 40));
+    expect(wave.value, isNot(resumedWave));
+    expect(harness.controller.snapshot.playing, isTrue);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets(

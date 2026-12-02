@@ -22,56 +22,65 @@ class ToolbarCapsule extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final transition = PlayerTransitionScope.maybeOf(context);
-    final surface = _ToolbarProgressBorder(
-      color: scheme.primary.withValues(
-        alpha: scheme.brightness == Brightness.light ? 0.72 : 0.86,
-      ),
-      child: RepaintBoundary(
-        child: AnimatedContainer(
-          duration: AppMotion.long,
-          curve: AppMotion.emphasized,
-          height: height,
-          decoration: BoxDecoration(
-            color: toolbarCapsuleColor(scheme),
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(
-              color: scheme.outlineVariant.withValues(alpha: 0.52),
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: scheme.shadow.withValues(
-                  alpha: scheme.brightness == Brightness.light ? 0.08 : 0.18,
-                ),
-                blurRadius: 28,
-                offset: const Offset(0, 10),
+    final surface = RepaintBoundary(
+      child: AnimatedContainer(
+        duration: AppMotion.long,
+        curve: AppMotion.emphasized,
+        height: height,
+        decoration: BoxDecoration(
+          color: toolbarCapsuleColor(scheme),
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: scheme.outlineVariant.withValues(alpha: 0.52),
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: scheme.shadow.withValues(
+                alpha: scheme.brightness == Brightness.light ? 0.08 : 0.18,
               ),
-            ],
-          ),
+              blurRadius: 28,
+              offset: const Offset(0, 10),
+            ),
+          ],
         ),
       ),
     );
-    Widget layers(double p) => Stack(
-      alignment: Alignment.center,
-      clipBehavior: Clip.none,
-      children: [
-        Positioned.fill(
-          child: Opacity(
-            opacity: 1 - PlayerMotion.interval(p, 0, 0.12),
-            child: surface,
-          ),
-        ),
-        Transform.translate(
-          offset: Offset(0, -p * (transition?.travel ?? 0)),
-          child: Opacity(
-            opacity: 1 - PlayerMotion.interval(p, 0, 0.20),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 5),
-              child: child,
+    final progressColor = scheme.primary.withValues(
+      alpha: scheme.brightness == Brightness.light ? 0.72 : 0.86,
+    );
+    Widget layers(double p) {
+      final surfaceOpacity = 1 - PlayerMotion.interval(p, 0, 0.12);
+      final contentOpacity = 1 - PlayerMotion.interval(p, 0, 0.20);
+      return Stack(
+        alignment: Alignment.center,
+        clipBehavior: Clip.none,
+        children: [
+          Positioned.fill(
+            child: Opacity(
+              opacity: surfaceOpacity,
+              child: _ToolbarProgressBorder(
+                color: progressColor,
+                visible: surfaceOpacity > 0,
+                child: surface,
+              ),
             ),
           ),
-        ),
-      ],
-    );
+          Transform.translate(
+            offset: Offset(0, -p * (transition?.travel ?? 0)),
+            child: Opacity(
+              opacity: contentOpacity,
+              child: TickerMode(
+                enabled: contentOpacity > 0,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 5),
+                  child: child,
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
     return RepaintBoundary(
       key: transition?.surfaceKey,
       child: SizedBox(
@@ -94,36 +103,69 @@ Color toolbarCapsuleColor(ColorScheme scheme) => Color.alphaBlend(
   scheme.surfaceContainerHigh.withValues(alpha: 0.90),
 );
 
-/// Position updates rebuild only the border, retaining the capsule subtree.
-class _ToolbarProgressBorder extends ConsumerWidget {
-  const _ToolbarProgressBorder({required this.color, required this.child});
+/// Position updates rebuild only the visible border.
+class _ToolbarProgressBorder extends ConsumerStatefulWidget {
+  const _ToolbarProgressBorder({
+    required this.color,
+    required this.visible,
+    required this.child,
+  });
 
   final Color color;
+  final bool visible;
   final Widget child;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final playbackProgress = ref.watch(
-      playerControllerProvider.select((state) {
-        final durationMs = state.duration.inMilliseconds;
-        if (!state.hasTrack || durationMs <= 0) return 0.0;
-        return (state.position.inMilliseconds / durationMs)
-            .clamp(0.0, 1.0)
-            .toDouble();
-      }),
-    );
-    return TweenAnimationBuilder<double>(
-      tween: Tween<double>(begin: 0, end: playbackProgress),
-      duration: AppMotion.short,
-      curve: AppMotion.emphasized,
-      child: child,
-      builder: (context, progress, child) => CustomPaint(
-        foregroundPainter: _ToolbarProgressBorderPainter(
-          progress: progress,
-          color: color,
-        ),
-        child: child,
-      ),
+  ConsumerState<_ToolbarProgressBorder> createState() =>
+      _ToolbarProgressBorderState();
+}
+
+class _ToolbarProgressBorderState extends ConsumerState<_ToolbarProgressBorder> {
+  bool _hasBeenHidden = false;
+
+  @override
+  void didUpdateWidget(covariant _ToolbarProgressBorder oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _hasBeenHidden = _hasBeenHidden || !oldWidget.visible;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final playbackProgress = widget.visible
+        ? ref.watch(
+            playerControllerProvider.select((state) {
+              final durationMs = state.duration.inMilliseconds;
+              if (!state.hasTrack || durationMs <= 0) return 0.0;
+              return (state.position.inMilliseconds / durationMs)
+                  .clamp(0.0, 1.0)
+                  .toDouble();
+            }),
+          )
+        : null;
+    return Stack(
+      fit: StackFit.expand,
+      clipBehavior: Clip.none,
+      children: [
+        widget.child,
+        if (playbackProgress != null)
+          IgnorePointer(
+            child: TweenAnimationBuilder<double>(
+              // Returning from the player starts at the latest position.
+              tween: Tween<double>(
+                begin: _hasBeenHidden ? playbackProgress : 0,
+                end: playbackProgress,
+              ),
+              duration: AppMotion.short,
+              curve: AppMotion.emphasized,
+              builder: (context, progress, _) => CustomPaint(
+                foregroundPainter: _ToolbarProgressBorderPainter(
+                  progress: progress,
+                  color: widget.color,
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }
