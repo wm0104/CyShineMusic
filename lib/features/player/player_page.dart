@@ -374,8 +374,7 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
         ),
       ),
     );
-    return AnimatedTheme(
-      duration: AppMotion.medium,
+    return Theme(
       data: coverModeActive &&
               _coverPageVisible &&
               theme.brightness == Brightness.light
