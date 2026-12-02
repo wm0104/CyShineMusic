@@ -97,7 +97,7 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
   void _syncCoverChromeTone() {
     if (!_coverTransitioning || !mounted) return;
     final t = _coverProgress.value;
-    final dark = _fullscreenCover ? t >= 0.55 : t > 0.45;
+    final dark = _fullscreenCover ? t >= 0.25 : t > 0.15;
     if (dark != _coverChromeDark) {
       setState(() => _coverChromeDark = dark);
     }
@@ -294,6 +294,15 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
                   ),
                   builder: (context, coverImage) {
                     final t = _coverProgress.value;
+                    // Ramp the backdrop dark within the first third of the
+                    // move; otherwise the old light page shows as a white
+                    // border around the growing cover. Collapse keeps the
+                    // dark backdrop until the cover is small again.
+                    final dimProgress = _fullscreenCover
+                        ? (t / 0.35).clamp(0.0, 1.0)
+                        : ((t - 0.10) / 0.35).clamp(0.0, 1.0);
+                    final dim =
+                        0.54 * Curves.easeOutCubic.transform(dimProgress);
                     final target = Rect.fromLTWH(
                       0,
                       0,
@@ -311,9 +320,9 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
                     return Stack(
                       fit: StackFit.expand,
                       children: [
-                        if (t > 0)
+                        if (dim > 0)
                           ColoredBox(
-                            color: Colors.black.withValues(alpha: 0.54 * t),
+                            color: Colors.black.withValues(alpha: dim),
                           ),
                         Positioned.fromRect(
                           rect: rect,
@@ -389,6 +398,7 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
                               hideInlineCover: hideInlineCover,
                               lyricShadow:
                                   coverModeActive || _coverTransitioning,
+                              lyricsEdgeFade: !_coverTransitioning,
                               coverKey: _coverKey,
                               pageOffset: _pageOffset,
                               onCoverPageChanged: (visible) {
@@ -458,6 +468,7 @@ class _NowPlayingBody extends ConsumerStatefulWidget {
   const _NowPlayingBody({
     required this.hideInlineCover,
     required this.lyricShadow,
+    required this.lyricsEdgeFade,
     required this.coverKey,
     required this.pageOffset,
     required this.onCoverPageChanged,
@@ -467,6 +478,7 @@ class _NowPlayingBody extends ConsumerStatefulWidget {
 
   final bool hideInlineCover;
   final bool lyricShadow;
+  final bool lyricsEdgeFade;
   final Key coverKey;
   final ValueNotifier<double> pageOffset;
   final ValueChanged<bool> onCoverPageChanged;
@@ -677,6 +689,7 @@ class _NowPlayingBodyState extends ConsumerState<_NowPlayingBody> {
                             phoneLandscape: phoneLandscape,
                             hideCover: widget.hideInlineCover,
                             lyricShadow: widget.lyricShadow,
+                            lyricsEdgeFade: widget.lyricsEdgeFade,
                             coverKey: widget.coverKey,
                             onOpenLyrics: _openLyricsPage,
                             onOpenArtist: widget.onOpenArtist,

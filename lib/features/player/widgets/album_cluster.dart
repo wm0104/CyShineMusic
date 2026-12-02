@@ -34,6 +34,7 @@ class AlbumPage extends ConsumerWidget {
     this.phoneLandscape = false,
     this.hideCover = false,
     this.lyricShadow = false,
+    this.lyricsEdgeFade = true,
     this.coverKey,
     this.onOpenLyrics,
     this.onOpenArtist,
@@ -49,6 +50,10 @@ class AlbumPage extends ConsumerWidget {
 
   /// Only the full-screen cover page turns this on.
   final bool lyricShadow;
+
+  /// Kept on at rest; the expand/collapse transition skips the full-panel
+  /// shader so the lyrics do not force an extra offscreen pass every frame.
+  final bool lyricsEdgeFade;
 
   /// Measures the inline artwork for the expand/collapse animation.
   final Key? coverKey;
@@ -233,6 +238,8 @@ class AlbumPage extends ConsumerWidget {
                       horizontalPadding: 0,
                       lineVerticalPadding: portrait ? _portraitLyricLinePadding : 11,
                       lyricShadow: lyricShadow,
+                      edgeFadeEnabled: lyricsEdgeFade,
+                      cacheLines: true,
                     ),
                   ),
                 ),

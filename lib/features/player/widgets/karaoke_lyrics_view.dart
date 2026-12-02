@@ -35,6 +35,7 @@ class KaraokeLyricsView extends ConsumerStatefulWidget {
     this.horizontalPadding = playerContentInset,
     this.lineVerticalPadding = 11,
     this.lyricShadow = false,
+    this.cacheLines = false,
   });
 
   final KaraokeLyrics lyrics;
@@ -45,6 +46,10 @@ class KaraokeLyricsView extends ConsumerStatefulWidget {
 
   /// Full-screen cover only: adds shadow behind the mini lyrics.
   final bool lyricShadow;
+
+  /// Caches each line's painted (blurred) result. Only the active line
+  /// repaints, which keeps the mini pane cheap while the cover animates.
+  final bool cacheLines;
 
   @override
   ConsumerState<KaraokeLyricsView> createState() => _KaraokeLyricsViewState();
@@ -703,6 +708,29 @@ class _KaraokeLyricsViewState extends ConsumerState<KaraokeLyricsView>
           final distance = _activeIndex < 0
               ? index
               : (index - _activeIndex).abs();
+          final tile = Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: widget.horizontalPadding,
+            ),
+            child: LyricLineTile(
+              line: line,
+              active: active,
+              selected: index == _selectedIndex,
+              distance: distance,
+              blurSuppressed: _blurSuppressed,
+              showTranslation: widget.showTranslation,
+              verticalPadding: widget.lineVerticalPadding,
+              shadow: widget.lyricShadow,
+              anchorMs: _anchorMs,
+              playing: _playing,
+              buffering: _buffering,
+              onSelect: () => _selectLine(index),
+              onSeek: () {
+                _selectLine(index);
+                controller.seek(Duration(milliseconds: line.startMs));
+              },
+            ),
+          );
           return StaggeredLyricLine(
             // The key sits OUTSIDE the stagger Transform on purpose: line
             // measurements (_activeLineCenterInViewport and friends) start
@@ -717,29 +745,7 @@ class _KaraokeLyricsViewState extends ConsumerState<KaraokeLyricsView>
             generation: _lyricStaggerGeneration,
             shiftPx: _lyricStaggerShiftPx,
             visibleStartIndex: _lyricStaggerVisibleStartIndex,
-            child: Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: widget.horizontalPadding,
-              ),
-              child: LyricLineTile(
-                line: line,
-                active: active,
-                selected: index == _selectedIndex,
-                distance: distance,
-                blurSuppressed: _blurSuppressed,
-                showTranslation: widget.showTranslation,
-                verticalPadding: widget.lineVerticalPadding,
-                shadow: widget.lyricShadow,
-                anchorMs: _anchorMs,
-                playing: _playing,
-                buffering: _buffering,
-                onSelect: () => _selectLine(index),
-                onSeek: () {
-                  _selectLine(index);
-                  controller.seek(Duration(milliseconds: line.startMs));
-                },
-              ),
-            ),
+            child: widget.cacheLines ? RepaintBoundary(child: tile) : tile,
           );
         },
       ),
