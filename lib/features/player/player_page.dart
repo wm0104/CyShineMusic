@@ -76,8 +76,8 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
     );
     _coverProgress = CurvedAnimation(
       parent: _coverController,
-      curve: AppMotion.emphasizedDecelerate,
-      reverseCurve: AppMotion.emphasizedAccelerate,
+      curve: Curves.fastOutSlowIn,
+      reverseCurve: Curves.fastOutSlowIn,
     );
     _coverController.addStatusListener(_handleCoverAnimationStatus);
   }
@@ -176,6 +176,10 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
     final canUseFullscreen =
         !showEmpty && !wide && size.width < 600 && size.height >= size.width;
     final coverModeActive = canUseFullscreen && _fullscreenCover;
+    final phoneLandscape =
+        size.width > size.height && size.shortestSide < 600;
+    final immersiveChrome =
+        coverModeActive || (phoneLandscape && !showEmpty);
     final canSwitchCover = canUseFullscreen && _coverPageVisible;
     final hideInlineCover = coverModeActive || _coverTransitioning;
     final coverTrack = ref.watch(
@@ -291,44 +295,46 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
                           ),
                         Positioned.fromRect(
                           rect: rect,
-                          child: IgnorePointer(
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(radius),
-                              child: Stack(
-                                fit: StackFit.expand,
-                                children: [
-                                  ShaderMask(
-                                    blendMode: BlendMode.dstIn,
-                                    shaderCallback: (bounds) =>
-                                        LinearGradient(
-                                          begin: Alignment.topCenter,
-                                          end: Alignment.bottomCenter,
-                                          colors: const [
-                                            Colors.black,
-                                            Colors.black,
-                                            Colors.transparent,
-                                          ],
-                                          stops: [0, 1 - 0.14 * t, 1],
-                                        ).createShader(bounds),
-                                    child: coverImage!,
-                                  ),
-                                  Opacity(
-                                    opacity: t,
-                                    child: const DecoratedBox(
-                                      decoration: BoxDecoration(
-                                        gradient: LinearGradient(
-                                          begin: Alignment.topCenter,
-                                          end: Alignment.bottomCenter,
-                                          colors: [
-                                            Color(0xA6000000),
-                                            Colors.transparent,
-                                          ],
-                                          stops: [0.1, 0.32],
+                          child: RepaintBoundary(
+                            child: IgnorePointer(
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(radius),
+                                child: Stack(
+                                  fit: StackFit.expand,
+                                  children: [
+                                    ShaderMask(
+                                      blendMode: BlendMode.dstIn,
+                                      shaderCallback: (bounds) =>
+                                          LinearGradient(
+                                            begin: Alignment.topCenter,
+                                            end: Alignment.bottomCenter,
+                                            colors: const [
+                                              Colors.black,
+                                              Colors.black,
+                                              Colors.transparent,
+                                            ],
+                                            stops: [0, 1 - 0.14 * t, 1],
+                                          ).createShader(bounds),
+                                      child: coverImage!,
+                                    ),
+                                    Opacity(
+                                      opacity: t,
+                                      child: const DecoratedBox(
+                                        decoration: BoxDecoration(
+                                          gradient: LinearGradient(
+                                            begin: Alignment.topCenter,
+                                            end: Alignment.bottomCenter,
+                                            colors: [
+                                              Color(0xA6000000),
+                                              Colors.transparent,
+                                            ],
+                                            stops: [0.1, 0.32],
+                                          ),
                                         ),
                                       ),
                                     ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
                             ),
                           ),
@@ -380,10 +386,20 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
         ),
       ),
     );
-    return Theme(
-      data: coverModeActive && theme.brightness == Brightness.light
-          ? AppTheme.dark(theme.colorScheme.primary).copyWith(platform: theme.platform)
-          : theme,
+    final coverTheme = immersiveChrome && theme.brightness == Brightness.light
+        ? ThemeData.localize(
+            AppTheme.dark(
+              theme.colorScheme.primary,
+            ).copyWith(platform: theme.platform),
+            theme.textTheme,
+          )
+        : theme;
+    return AnimatedTheme(
+      data: coverTheme,
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : AppMotion.long,
+      curve: Curves.fastOutSlowIn,
       child: player,
     );
   }

@@ -523,6 +523,29 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('phone landscape uses the album-dark chrome', (tester) async {
+    await _pumpPlayer(
+      tester,
+      size: const Size(932, 430),
+      track: const PlayerTrack(
+        id: 'tx:landscape-tone',
+        kind: PlayerTrackKind.remote,
+        title: '横屏背景',
+        artist: '测试歌手',
+        album: '测试专辑',
+        sourceLabel: 'QQ',
+        qualityLabel: '320k',
+      ),
+      lyrics: _timedLyrics(3),
+      position: const Duration(seconds: 6),
+    );
+    final pager = find.byKey(const ValueKey('player-compact-pager'));
+    expect(pager, findsOneWidget);
+    expect(Theme.of(tester.element(pager)).brightness, Brightness.dark);
+    expect(find.byKey(const ValueKey('player-cover-mode')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('lyric size pill opens a live style sheet', (tester) async {
     await _pumpLyricsPanel(
       tester,
