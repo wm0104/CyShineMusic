@@ -229,7 +229,12 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
                 valueListenable: _pageOffset,
                 builder: (context, page, child) {
                   final visible = page.clamp(0.0, 1.0);
-                  if (visible >= 0.999) return const SizedBox.shrink();
+                  if (visible >= 0.999) {
+                    return const AnnotatedRegion<SystemUiOverlayStyle>(
+                      value: SystemUiOverlayStyle.light,
+                      child: SizedBox.shrink(),
+                    );
+                  }
                   return Positioned.fill(
                     child: Transform.translate(
                       offset: Offset(-size.width * visible, 0),
@@ -253,7 +258,15 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
                 key: const ValueKey('player-cover-transition'),
                 child: AnimatedBuilder(
                   animation: _coverProgress,
-                  builder: (context, _) {
+                  child: PlayerArtworkImage(
+                    url: CoverImageSource.normalizeUrl(
+                      coverTrack?.coverUrl,
+                      size: 1200,
+                    ),
+                    bytes: coverTrack?.coverBytes,
+                    placeholder: const SizedBox.expand(),
+                  ),
+                  builder: (context, coverImage) {
                     final t = _coverProgress.value;
                     final target = Rect.fromLTWH(
                       0,
@@ -297,14 +310,7 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
                                           ],
                                           stops: [0, 1 - 0.14 * t, 1],
                                         ).createShader(bounds),
-                                    child: PlayerArtworkImage(
-                                      url: CoverImageSource.normalizeUrl(
-                                        coverTrack?.coverUrl,
-                                        size: 1200,
-                                      ),
-                                      bytes: coverTrack?.coverBytes,
-                                      placeholder: const SizedBox.expand(),
-                                    ),
+                                    child: coverImage!,
                                   ),
                                   Opacity(
                                     opacity: t,
@@ -375,9 +381,7 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
       ),
     );
     return Theme(
-      data: coverModeActive &&
-              _coverPageVisible &&
-              theme.brightness == Brightness.light
+      data: coverModeActive && theme.brightness == Brightness.light
           ? AppTheme.dark(theme.colorScheme.primary).copyWith(platform: theme.platform)
           : theme,
       child: player,
