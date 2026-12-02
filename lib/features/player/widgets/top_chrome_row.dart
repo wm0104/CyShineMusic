@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shell/player_pull_scope.dart';
 import '../player_controller.dart';
-import 'player_layout.dart';
 import 'player_palette.dart';
 import 'track_change_switcher.dart';
 
@@ -12,33 +11,20 @@ class TopChromeRow extends ConsumerWidget {
     super.key,
     this.onOpenArtist,
     this.openingArtist = false,
-    this.coverModeAction,
   });
   final VoidCallback? onOpenArtist;
   final bool openingArtist;
-  final Widget? coverModeAction;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // The cover page owns the track metadata. Keep the same header height
-    // when its cover mode action is absent, such as on the lyrics page.
+    // The cover page owns every piece of track metadata now, so the phone bar
+    // is an empty spacer that keeps the artwork where it is.
     if (MediaQuery.sizeOf(context).width < 600) {
       return PlayerPullHandle(
         child: SizedBox(
           height: 48,
           width: double.infinity,
           key: const ValueKey('player-header-spacer'),
-          child: coverModeAction == null
-              ? null
-              : Padding(
-                  padding: const EdgeInsets.only(
-                    right: playerCompactOuterInset + playerContentInset,
-                  ),
-                  child: Align(
-                    alignment: Alignment.centerRight,
-                    child: coverModeAction,
-                  ),
-                ),
         ),
       );
     }

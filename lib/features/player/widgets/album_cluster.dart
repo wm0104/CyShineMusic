@@ -32,10 +32,6 @@ class AlbumPage extends ConsumerWidget {
     super.key,
     this.wide = false,
     this.phoneLandscape = false,
-    this.hideCover = false,
-    this.lyricShadow = false,
-    this.lyricsEdgeFade = true,
-    this.coverKey,
     this.onOpenLyrics,
     this.onOpenArtist,
     this.openingArtist = false,
@@ -43,20 +39,6 @@ class AlbumPage extends ConsumerWidget {
 
   final bool wide;
   final bool phoneLandscape;
-
-  /// True while the full-screen layer owns the artwork, including the
-  /// expand/collapse transition, so the inline copy never doubles it.
-  final bool hideCover;
-
-  /// Only the full-screen cover page turns this on.
-  final bool lyricShadow;
-
-  /// Kept on at rest; the expand/collapse transition skips the full-panel
-  /// shader so the lyrics do not force an extra offscreen pass every frame.
-  final bool lyricsEdgeFade;
-
-  /// Measures the inline artwork for the expand/collapse animation.
-  final Key? coverKey;
   final VoidCallback? onOpenLyrics;
   final VoidCallback? onOpenArtist;
   final bool openingArtist;
@@ -119,8 +101,6 @@ class AlbumPage extends ConsumerWidget {
           size: size,
           wide: wide,
           showShadow: !phoneLandscape,
-          showImage: !hideCover,
-          coverKey: coverKey,
         );
 
         if (phoneLandscape) {
@@ -237,9 +217,6 @@ class AlbumPage extends ConsumerWidget {
                       showTranslation: false,
                       horizontalPadding: 0,
                       lineVerticalPadding: portrait ? _portraitLyricLinePadding : 11,
-                      lyricShadow: lyricShadow,
-                      edgeFadeEnabled: lyricsEdgeFade,
-                      cacheLines: true,
                     ),
                   ),
                 ),
@@ -394,16 +371,12 @@ class _AlbumArtwork extends ConsumerWidget {
     required this.size,
     required this.wide,
     required this.showShadow,
-    required this.showImage,
-    this.coverKey,
   });
 
   final PlayerTrack? track;
   final double size;
   final bool wide;
   final bool showShadow;
-  final bool showImage;
-  final Key? coverKey;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -413,7 +386,6 @@ class _AlbumArtwork extends ConsumerWidget {
         : 'album-artwork:${track.id}:${track.coverUrl ?? ''}:'
               '${identityHashCode(track.coverBytes)}';
     return SizedBox.square(
-      key: coverKey,
       dimension: size,
       // The tap recognizer coexists with the parent's vertical
       // pull recognizer, so dragging still dismisses the page.
@@ -436,9 +408,7 @@ class _AlbumArtwork extends ConsumerWidget {
                   ),
             child: PlayerCoverAnchor(
               expanded: true,
-              child: !showImage
-                  ? const SizedBox.expand()
-                  : TrackChangeSwitcher(
+              child: TrackChangeSwitcher(
                     transitionKey: artworkKey,
                     incomingOffset: Offset.zero,
                     scaleBegin: 0.88,

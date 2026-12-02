@@ -1,26 +1,20 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/music_api.dart';
-import '../../core/storage/settings_store.dart';
 import '../../core/ui/app_toast.dart';
 import '../../core/ui/car_display_layout.dart';
-import '../../core/ui/cover_image_source.dart';
+import '../../core/storage/settings_store.dart';
 import '../../theme/app_motion.dart';
-import '../../theme/app_theme.dart';
 import '../shell/player_transition.dart';
 import 'player_controller.dart';
 import 'player_artist_resolver.dart';
 import 'widgets/album_cluster.dart';
 import 'widgets/immersive_background.dart';
 import 'widgets/lyrics_panel.dart';
-import 'widgets/player_action_pill.dart';
 import 'widgets/player_layout.dart';
-import 'widgets/player_palette.dart';
-import 'widgets/spinning_cover_art.dart';
 import 'widgets/top_chrome_row.dart';
 import 'widgets/transport_bar.dart';
 
@@ -53,102 +47,8 @@ class PlayerPage extends ConsumerStatefulWidget {
   ConsumerState<PlayerPage> createState() => _PlayerPageState();
 }
 
-class _PlayerPageState extends ConsumerState<PlayerPage>
-    with TickerProviderStateMixin {
+class _PlayerPageState extends ConsumerState<PlayerPage> {
   bool _openingArtist = false;
-  bool _fullscreenCover = false;
-  bool _coverPageVisible = true;
-
-  /// One-step chrome tone switch, used when the cover already hides most of
-  /// the page. Animating all of ThemeData every frame dropped too many frames.
-  bool _coverChromeDark = false;
-
-  /// True only while the cover grows or shrinks between the two sizes.
-  bool _coverTransitioning = false;
-  Rect? _coverStartRect;
-  final GlobalKey _coverKey = GlobalKey();
-  final ValueNotifier<double> _pageOffset = ValueNotifier<double>(0);
-  late final AnimationController _coverController;
-  late final Animation<double> _coverProgress;
-
-  @override
-  void initState() {
-    super.initState();
-    _coverController = AnimationController(
-      vsync: this,
-      duration: AppMotion.long,
-    );
-    _coverProgress = CurvedAnimation(
-      parent: _coverController,
-      curve: Curves.fastOutSlowIn,
-      reverseCurve: Curves.fastOutSlowIn,
-    );
-    _coverController.addStatusListener(_handleCoverAnimationStatus);
-    _coverController.addListener(_syncCoverChromeTone);
-  }
-
-  @override
-  void dispose() {
-    _coverController.dispose();
-    _pageOffset.dispose();
-    super.dispose();
-  }
-
-  void _syncCoverChromeTone() {
-    if (!_coverTransitioning || !mounted) return;
-    final t = _coverProgress.value;
-    final dark = _fullscreenCover ? t >= 0.25 : t > 0.15;
-    if (dark != _coverChromeDark) {
-      setState(() => _coverChromeDark = dark);
-    }
-  }
-
-  void _handleCoverAnimationStatus(AnimationStatus status) {
-    if (status != AnimationStatus.completed &&
-        status != AnimationStatus.dismissed) {
-      return;
-    }
-    if (!mounted) return;
-    setState(() {
-      _coverTransitioning = false;
-      _coverStartRect = null;
-      _coverChromeDark = _fullscreenCover;
-    });
-  }
-
-  /// Global rect of the inline artwork; it keeps its layout box even while the
-  /// image is hidden, so the collapse animation has a target.
-  Rect? _inlineCoverRect() {
-    final box = _coverKey.currentContext?.findRenderObject() as RenderBox?;
-    if (box == null || !box.hasSize) return null;
-    final pageBox = context.findRenderObject() as RenderBox?;
-    final origin = pageBox?.localToGlobal(Offset.zero) ?? Offset.zero;
-    return (box.localToGlobal(Offset.zero) - origin) & box.size;
-  }
-
-  void _toggleCoverMode() {
-    if (_coverTransitioning) return;
-    final target = !_fullscreenCover;
-    final rect = _inlineCoverRect();
-    if (MediaQuery.disableAnimationsOf(context) || rect == null) {
-      setState(() {
-        _fullscreenCover = target;
-        _coverChromeDark = target;
-      });
-      return;
-    }
-    setState(() {
-      _coverStartRect = rect;
-      _coverTransitioning = true;
-      _fullscreenCover = target;
-      _coverChromeDark = !target;
-    });
-    if (target) {
-      _coverController.forward(from: 0);
-    } else {
-      _coverController.reverse(from: 1);
-    }
-  }
 
   Future<void> _openArtist() async {
     if (_openingArtist || !widget.active) return;
@@ -188,31 +88,7 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
       playerControllerProvider.select((s) => s.track == null && !s.loading),
     );
 
-    final size = MediaQuery.sizeOf(context);
-    final wide =
-        CarDisplayLayout.wideOf(context) ||
-        ref.watch(settingsProvider.select((s) => s.carPadModeEnabled));
-    final canUseFullscreen =
-        !showEmpty && !wide && size.width < 600 && size.height >= size.width;
-    final coverModeActive = canUseFullscreen && _fullscreenCover;
-    final phoneLandscape =
-        size.width > size.height && size.shortestSide < 600;
-    final immersiveChrome =
-        !showEmpty && !wide && (phoneLandscape || _coverChromeDark);
-    final canSwitchCover = canUseFullscreen && _coverPageVisible;
-    final hideInlineCover = coverModeActive || _coverTransitioning;
-    final coverTrack = ref.watch(
-      playerControllerProvider.select((s) => s.track),
-    );
-    final squareCover = ref.watch(
-      settingsProvider.select((s) => s.squareAlbumCoverEnabled),
-    );
-    final theme = Theme.of(context);
-
     ref.listen<PlayerState>(playerControllerProvider, (prev, next) {
-      if (next.track == null && !next.loading && !_coverPageVisible) {
-        setState(() => _coverPageVisible = true);
-      }
       // The page outlives the route, so without this guard a playback error
       // would raise a snack bar over whatever page the user is actually on.
       if (!widget.active) return;
@@ -227,7 +103,7 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
     // Back handling and pop scoping live in AppShell: this subtree is a
     // sibling of the route content rather than the route itself, so a
     // PopScope here would register against the shell's own ModalRoute.
-    final player = IgnorePointer(
+    return IgnorePointer(
       ignoring: !widget.active,
       child: Scaffold(
         key: PlayerTransitionScope.maybeOf(context)?.pageKey,
@@ -243,138 +119,10 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
               child: FadeTransition(
                 opacity: widget.progress.drive(const PlayerPhase(0, 0.12)),
                 child: RepaintBoundary(
-                  child: ImmersiveBackground(
-                    revealProgress: widget.progress,
-                    paused: _coverTransitioning,
-                  ),
+                  child: ImmersiveBackground(revealProgress: widget.progress),
                 ),
               ),
             ),
-            if (coverModeActive && !_coverTransitioning)
-              ValueListenableBuilder<double>(
-                valueListenable: _pageOffset,
-                builder: (context, page, child) {
-                  final visible = page.clamp(0.0, 1.0);
-                  if (visible >= 0.999) {
-                    return const AnnotatedRegion<SystemUiOverlayStyle>(
-                      value: SystemUiOverlayStyle.light,
-                      child: SizedBox.shrink(),
-                    );
-                  }
-                  return Positioned.fill(
-                    child: Transform.translate(
-                      offset: Offset(-size.width * visible, 0),
-                      child: child,
-                    ),
-                  );
-                },
-                child: AnnotatedRegion<SystemUiOverlayStyle>(
-                  value: SystemUiOverlayStyle.light.copyWith(
-                    statusBarColor: Colors.transparent,
-                    systemNavigationBarColor: Colors.transparent,
-                  ),
-                  child: FadeTransition(
-                    opacity: widget.progress.drive(const PlayerPhase(0, 0.12)),
-                    child: const IgnorePointer(child: FullscreenCover()),
-                  ),
-                ),
-              ),
-            if (_coverTransitioning && _coverStartRect != null)
-              Positioned.fill(
-                key: const ValueKey('player-cover-transition'),
-                child: AnimatedBuilder(
-                  animation: _coverProgress,
-                  child: PlayerArtworkImage(
-                    url: CoverImageSource.normalizeUrl(
-                      coverTrack?.coverUrl,
-                      size: 1200,
-                    ),
-                    bytes: coverTrack?.coverBytes,
-                    placeholder: const SizedBox.expand(),
-                  ),
-                  builder: (context, coverImage) {
-                    final t = _coverProgress.value;
-                    // Ramp the backdrop dark within the first third of the
-                    // move; otherwise the old light page shows as a white
-                    // border around the growing cover. Collapse keeps the
-                    // dark backdrop until the cover is small again.
-                    final dimProgress = _fullscreenCover
-                        ? (t / 0.35).clamp(0.0, 1.0)
-                        : ((t - 0.10) / 0.35).clamp(0.0, 1.0);
-                    final dim =
-                        0.54 * Curves.easeOutCubic.transform(dimProgress);
-                    final target = Rect.fromLTWH(
-                      0,
-                      0,
-                      size.width,
-                      size.height * 0.70,
-                    );
-                    final rect = Rect.lerp(_coverStartRect!, target, t)!;
-                    final radius =
-                        ((squareCover
-                                    ? _coverStartRect!.width * 0.06
-                                    : _coverStartRect!.width / 2) *
-                                (1 - t))
-                            .clamp(0.0, double.infinity)
-                            .toDouble();
-                    return Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        if (dim > 0)
-                          ColoredBox(
-                            color: Colors.black.withValues(alpha: dim),
-                          ),
-                        Positioned.fromRect(
-                          rect: rect,
-                          child: RepaintBoundary(
-                            child: IgnorePointer(
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(radius),
-                                child: Stack(
-                                  fit: StackFit.expand,
-                                  children: [
-                                    ShaderMask(
-                                      blendMode: BlendMode.dstIn,
-                                      shaderCallback: (bounds) =>
-                                          LinearGradient(
-                                            begin: Alignment.topCenter,
-                                            end: Alignment.bottomCenter,
-                                            colors: const [
-                                              Colors.black,
-                                              Colors.black,
-                                              Colors.transparent,
-                                            ],
-                                            stops: [0, 1 - 0.14 * t, 1],
-                                          ).createShader(bounds),
-                                      child: coverImage!,
-                                    ),
-                                    Opacity(
-                                      opacity: t,
-                                      child: const DecoratedBox(
-                                        decoration: BoxDecoration(
-                                          gradient: LinearGradient(
-                                            begin: Alignment.topCenter,
-                                            end: Alignment.bottomCenter,
-                                            colors: [
-                                              Color(0xA6000000),
-                                              Colors.transparent,
-                                            ],
-                                            stops: [0.1, 0.32],
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    );
-                  },
-                ),
-              ),
             FadeTransition(
               opacity: widget.progress.drive(const PlayerPhase(0.33, 0.86)),
               child: SafeArea(
@@ -382,12 +130,6 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
                 child: Column(
                   children: [
                     TopChromeRow(
-                      coverModeAction: canSwitchCover
-                          ? _CoverModeAction(
-                              fullscreen: coverModeActive,
-                              onTap: _toggleCoverMode,
-                            )
-                          : null,
                       onOpenArtist: () => unawaited(_openArtist()),
                       openingArtist: _openingArtist,
                     ),
@@ -395,17 +137,6 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
                       child: showEmpty
                           ? const _EmptyPlayer()
                           : _NowPlayingBody(
-                              hideInlineCover: hideInlineCover,
-                              lyricShadow:
-                                  coverModeActive || _coverTransitioning,
-                              lyricsEdgeFade: !_coverTransitioning,
-                              coverKey: _coverKey,
-                              pageOffset: _pageOffset,
-                              onCoverPageChanged: (visible) {
-                                if (_coverPageVisible != visible) {
-                                  setState(() => _coverPageVisible = visible);
-                                }
-                              },
                               onOpenArtist: () => unawaited(_openArtist()),
                               openingArtist: _openingArtist,
                             ),
@@ -418,70 +149,15 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
         ),
       ),
     );
-    final coverTheme = immersiveChrome && theme.brightness == Brightness.light
-        ? AppTheme.dark(
-            theme.colorScheme.primary,
-          ).copyWith(platform: theme.platform)
-        : theme;
-    return Theme(data: coverTheme, child: player);
-  }
-}
-
-class _CoverModeAction extends StatelessWidget {
-  const _CoverModeAction({required this.fullscreen, required this.onTap});
-
-  final bool fullscreen;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final ink = playerInk(context);
-    return PlayerActionPill(
-      key: const ValueKey('player-cover-mode'),
-      tooltip: fullscreen ? '切换到半屏封面' : '切换到全屏封面',
-      onTap: onTap,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            Icons.crop_square_rounded,
-            color: ink.withValues(alpha: 0.76),
-            size: 16,
-          ),
-          const SizedBox(width: 6),
-          Text(
-            fullscreen ? '半屏' : '全屏',
-            style: TextStyle(
-              color: ink.withValues(alpha: 0.78),
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-              height: 1,
-            ),
-          ),
-        ],
-      ),
-    );
   }
 }
 
 class _NowPlayingBody extends ConsumerStatefulWidget {
   const _NowPlayingBody({
-    required this.hideInlineCover,
-    required this.lyricShadow,
-    required this.lyricsEdgeFade,
-    required this.coverKey,
-    required this.pageOffset,
-    required this.onCoverPageChanged,
     required this.onOpenArtist,
     required this.openingArtist,
   });
 
-  final bool hideInlineCover;
-  final bool lyricShadow;
-  final bool lyricsEdgeFade;
-  final Key coverKey;
-  final ValueNotifier<double> pageOffset;
-  final ValueChanged<bool> onCoverPageChanged;
   final VoidCallback onOpenArtist;
   final bool openingArtist;
 
@@ -503,18 +179,10 @@ class _NowPlayingBodyState extends ConsumerState<_NowPlayingBody> {
   void initState() {
     super.initState();
     _pageController = PageController();
-    _pageController.addListener(_syncPageOffset);
-  }
-
-  void _syncPageOffset() {
-    if (!_pageController.hasClients) return;
-    final page = _pageController.page;
-    if (page != null) widget.pageOffset.value = page;
   }
 
   @override
   void dispose() {
-    _pageController.removeListener(_syncPageOffset);
     _pageController.dispose();
     super.dispose();
   }
@@ -674,7 +342,6 @@ class _NowPlayingBodyState extends ConsumerState<_NowPlayingBody> {
                   child: PageView(
                     key: const ValueKey('player-compact-pager'),
                     controller: _pageController,
-                    onPageChanged: (page) => widget.onCoverPageChanged(page == 0),
                     clipBehavior: Clip.hardEdge,
                     children: [
                       ClipRect(
@@ -687,10 +354,6 @@ class _NowPlayingBodyState extends ConsumerState<_NowPlayingBody> {
                           ),
                           child: AlbumPage(
                             phoneLandscape: phoneLandscape,
-                            hideCover: widget.hideInlineCover,
-                            lyricShadow: widget.lyricShadow,
-                            lyricsEdgeFade: widget.lyricsEdgeFade,
-                            coverKey: widget.coverKey,
                             onOpenLyrics: _openLyricsPage,
                             onOpenArtist: widget.onOpenArtist,
                             openingArtist: widget.openingArtist,
