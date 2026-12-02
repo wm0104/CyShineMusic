@@ -546,6 +546,42 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('cover chrome switches tone once while the cover grows', (
+    tester,
+  ) async {
+    await _pumpPlayer(
+      tester,
+      size: const Size(430, 932),
+      track: const PlayerTrack(
+        id: 'tx:cover-tone',
+        kind: PlayerTrackKind.remote,
+        title: '封面颜色',
+        artist: '测试歌手',
+        album: '测试专辑',
+        sourceLabel: 'QQ',
+        qualityLabel: '320k',
+      ),
+      lyrics: _timedLyrics(3),
+      position: const Duration(seconds: 6),
+    );
+    final capsule = find.byKey(const ValueKey('player-cover-mode'));
+    Brightness tone() => Theme.of(tester.element(capsule)).brightness;
+
+    expect(tone(), Brightness.light);
+    await tester.tap(capsule);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tone(), Brightness.light);
+    await tester.pumpAndSettle();
+    expect(tone(), Brightness.dark);
+
+    await tester.tap(capsule);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tone(), Brightness.dark);
+    await tester.pumpAndSettle();
+    expect(tone(), Brightness.light);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('lyric size pill opens a live style sheet', (tester) async {
     await _pumpLyricsPanel(
       tester,

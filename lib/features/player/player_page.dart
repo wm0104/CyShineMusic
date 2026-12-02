@@ -59,6 +59,10 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
   bool _fullscreenCover = false;
   bool _coverPageVisible = true;
 
+  /// One-step chrome tone switch, used when the cover already hides most of
+  /// the page. Animating all of ThemeData every frame dropped too many frames.
+  bool _coverChromeDark = false;
+
   /// True only while the cover grows or shrinks between the two sizes.
   bool _coverTransitioning = false;
   Rect? _coverStartRect;
@@ -80,6 +84,7 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
       reverseCurve: Curves.fastOutSlowIn,
     );
     _coverController.addStatusListener(_handleCoverAnimationStatus);
+    _coverController.addListener(_syncCoverChromeTone);
   }
 
   @override
@@ -87,6 +92,15 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
     _coverController.dispose();
     _pageOffset.dispose();
     super.dispose();
+  }
+
+  void _syncCoverChromeTone() {
+    if (!_coverTransitioning || !mounted) return;
+    final t = _coverProgress.value;
+    final dark = _fullscreenCover ? t >= 0.55 : t > 0.45;
+    if (dark != _coverChromeDark) {
+      setState(() => _coverChromeDark = dark);
+    }
   }
 
   void _handleCoverAnimationStatus(AnimationStatus status) {
@@ -98,6 +112,7 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
     setState(() {
       _coverTransitioning = false;
       _coverStartRect = null;
+      _coverChromeDark = _fullscreenCover;
     });
   }
 
@@ -116,13 +131,17 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
     final target = !_fullscreenCover;
     final rect = _inlineCoverRect();
     if (MediaQuery.disableAnimationsOf(context) || rect == null) {
-      setState(() => _fullscreenCover = target);
+      setState(() {
+        _fullscreenCover = target;
+        _coverChromeDark = target;
+      });
       return;
     }
     setState(() {
       _coverStartRect = rect;
       _coverTransitioning = true;
       _fullscreenCover = target;
+      _coverChromeDark = !target;
     });
     if (target) {
       _coverController.forward(from: 0);
@@ -179,7 +198,7 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
     final phoneLandscape =
         size.width > size.height && size.shortestSide < 600;
     final immersiveChrome =
-        coverModeActive || (phoneLandscape && !showEmpty);
+        !showEmpty && !wide && (phoneLandscape || _coverChromeDark);
     final canSwitchCover = canUseFullscreen && _coverPageVisible;
     final hideInlineCover = coverModeActive || _coverTransitioning;
     final coverTrack = ref.watch(
@@ -224,7 +243,10 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
               child: FadeTransition(
                 opacity: widget.progress.drive(const PlayerPhase(0, 0.12)),
                 child: RepaintBoundary(
-                  child: ImmersiveBackground(revealProgress: widget.progress),
+                  child: ImmersiveBackground(
+                    revealProgress: widget.progress,
+                    paused: _coverTransitioning,
+                  ),
                 ),
               ),
             ),
@@ -387,21 +409,11 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
       ),
     );
     final coverTheme = immersiveChrome && theme.brightness == Brightness.light
-        ? ThemeData.localize(
-            AppTheme.dark(
-              theme.colorScheme.primary,
-            ).copyWith(platform: theme.platform),
-            theme.textTheme,
-          )
+        ? AppTheme.dark(
+            theme.colorScheme.primary,
+          ).copyWith(platform: theme.platform)
         : theme;
-    return AnimatedTheme(
-      data: coverTheme,
-      duration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : AppMotion.long,
-      curve: Curves.fastOutSlowIn,
-      child: player,
-    );
+    return Theme(data: coverTheme, child: player);
   }
 }
 

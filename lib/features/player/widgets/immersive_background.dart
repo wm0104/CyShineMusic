@@ -12,11 +12,19 @@ import 'spinning_cover_art.dart';
 import 'track_change_switcher.dart';
 
 class ImmersiveBackground extends ConsumerWidget {
-  const ImmersiveBackground({super.key, this.revealProgress});
+  const ImmersiveBackground({
+    super.key,
+    this.revealProgress,
+    this.paused = false,
+  });
 
   /// The shell's player reveal progress, forwarded to the backdrop so its
   /// motion can hold while the page is being dragged.
   final Animation<double>? revealProgress;
+
+  /// Holds the flowing-light pipeline while the cover is moving; the extra
+  /// 24 fps composite competes with the expand animation.
+  final bool paused;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -52,7 +60,7 @@ class ImmersiveBackground extends ConsumerWidget {
                   imageProvider: imageProvider,
                   backgroundColor: baseSurface,
                   brightness: scheme.brightness,
-                  running: flowingLightEnabled && playing,
+                  running: flowingLightEnabled && playing && !paused,
                   revealProgress: revealProgress,
                 ),
         ),
