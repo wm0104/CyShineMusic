@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/music_api.dart';
@@ -8,13 +9,16 @@ import '../../core/ui/app_toast.dart';
 import '../../core/ui/car_display_layout.dart';
 import '../../core/storage/settings_store.dart';
 import '../../theme/app_motion.dart';
+import '../../theme/app_theme.dart';
 import '../shell/player_transition.dart';
 import 'player_controller.dart';
 import 'player_artist_resolver.dart';
 import 'widgets/album_cluster.dart';
 import 'widgets/immersive_background.dart';
 import 'widgets/lyrics_panel.dart';
+import 'widgets/player_action_pill.dart';
 import 'widgets/player_layout.dart';
+import 'widgets/player_palette.dart';
 import 'widgets/top_chrome_row.dart';
 import 'widgets/transport_bar.dart';
 
@@ -49,6 +53,8 @@ class PlayerPage extends ConsumerStatefulWidget {
 
 class _PlayerPageState extends ConsumerState<PlayerPage> {
   bool _openingArtist = false;
+  bool _fullscreenCover = false;
+  bool _coverPageVisible = true;
 
   Future<void> _openArtist() async {
     if (_openingArtist || !widget.active) return;
@@ -88,7 +94,20 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
       playerControllerProvider.select((s) => s.track == null && !s.loading),
     );
 
+    final size = MediaQuery.sizeOf(context);
+    final wide =
+        CarDisplayLayout.wideOf(context) ||
+        ref.watch(settingsProvider.select((s) => s.carPadModeEnabled));
+    final canSwitchCover =
+        _coverPageVisible && !showEmpty && !wide &&
+        size.width < 600 && size.height >= size.width;
+    final fullscreenCover = canSwitchCover && _fullscreenCover;
+    final theme = Theme.of(context);
+
     ref.listen<PlayerState>(playerControllerProvider, (prev, next) {
+      if (next.track == null && !next.loading && !_coverPageVisible) {
+        setState(() => _coverPageVisible = true);
+      }
       // The page outlives the route, so without this guard a playback error
       // would raise a snack bar over whatever page the user is actually on.
       if (!widget.active) return;
@@ -103,7 +122,7 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
     // Back handling and pop scoping live in AppShell: this subtree is a
     // sibling of the route content rather than the route itself, so a
     // PopScope here would register against the shell's own ModalRoute.
-    return IgnorePointer(
+    final player = IgnorePointer(
       ignoring: !widget.active,
       child: Scaffold(
         key: PlayerTransitionScope.maybeOf(context)?.pageKey,
@@ -123,6 +142,19 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
                 ),
               ),
             ),
+            if (fullscreenCover)
+              Positioned.fill(
+                child: AnnotatedRegion<SystemUiOverlayStyle>(
+                  value: SystemUiOverlayStyle.light.copyWith(
+                    statusBarColor: Colors.transparent,
+                    systemNavigationBarColor: Colors.transparent,
+                  ),
+                  child: FadeTransition(
+                    opacity: widget.progress.drive(const PlayerPhase(0, 0.12)),
+                    child: const IgnorePointer(child: FullscreenCover()),
+                  ),
+                ),
+              ),
             FadeTransition(
               opacity: widget.progress.drive(const PlayerPhase(0.33, 0.86)),
               child: SafeArea(
@@ -130,6 +162,14 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
                 child: Column(
                   children: [
                     TopChromeRow(
+                      coverModeAction: canSwitchCover
+                          ? _CoverModeAction(
+                              fullscreen: fullscreenCover,
+                              onTap: () => setState(
+                                () => _fullscreenCover = !_fullscreenCover,
+                              ),
+                            )
+                          : null,
                       onOpenArtist: () => unawaited(_openArtist()),
                       openingArtist: _openingArtist,
                     ),
@@ -137,6 +177,12 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
                       child: showEmpty
                           ? const _EmptyPlayer()
                           : _NowPlayingBody(
+                              fullscreenCover: fullscreenCover,
+                              onCoverPageChanged: (visible) {
+                                if (_coverPageVisible != visible) {
+                                  setState(() => _coverPageVisible = visible);
+                                }
+                              },
                               onOpenArtist: () => unawaited(_openArtist()),
                               openingArtist: _openingArtist,
                             ),
@@ -149,15 +195,62 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
         ),
       ),
     );
+    return Theme(
+      data: fullscreenCover && theme.brightness == Brightness.light
+          ? AppTheme.dark(theme.colorScheme.primary).copyWith(platform: theme.platform)
+          : theme,
+      child: player,
+    );
+  }
+}
+
+class _CoverModeAction extends StatelessWidget {
+  const _CoverModeAction({required this.fullscreen, required this.onTap});
+
+  final bool fullscreen;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = playerInk(context);
+    return PlayerActionPill(
+      key: const ValueKey('player-cover-mode'),
+      tooltip: fullscreen ? '切换到半屏封面' : '切换到全屏封面',
+      onTap: onTap,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.crop_square_rounded,
+            color: ink.withValues(alpha: 0.76),
+            size: 16,
+          ),
+          const SizedBox(width: 6),
+          Text(
+            fullscreen ? '半屏' : '全屏',
+            style: TextStyle(
+              color: ink.withValues(alpha: 0.78),
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              height: 1,
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 
 class _NowPlayingBody extends ConsumerStatefulWidget {
   const _NowPlayingBody({
+    required this.fullscreenCover,
+    required this.onCoverPageChanged,
     required this.onOpenArtist,
     required this.openingArtist,
   });
 
+  final bool fullscreenCover;
+  final ValueChanged<bool> onCoverPageChanged;
   final VoidCallback onOpenArtist;
   final bool openingArtist;
 
@@ -342,6 +435,7 @@ class _NowPlayingBodyState extends ConsumerState<_NowPlayingBody> {
                   child: PageView(
                     key: const ValueKey('player-compact-pager'),
                     controller: _pageController,
+                    onPageChanged: (page) => widget.onCoverPageChanged(page == 0),
                     clipBehavior: Clip.hardEdge,
                     children: [
                       ClipRect(
@@ -354,6 +448,7 @@ class _NowPlayingBodyState extends ConsumerState<_NowPlayingBody> {
                           ),
                           child: AlbumPage(
                             phoneLandscape: phoneLandscape,
+                            fullscreenCover: widget.fullscreenCover,
                             onOpenLyrics: _openLyricsPage,
                             onOpenArtist: widget.onOpenArtist,
                             openingArtist: widget.openingArtist,

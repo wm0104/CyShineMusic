@@ -10,15 +10,19 @@ import '../../shell/player_transition.dart';
 import '../lyrics_translation_provider.dart';
 import '../player_album_navigation.dart';
 import '../player_controller.dart';
+import '../player_track_search.dart';
 import 'karaoke_lyrics_view.dart';
 import 'player_palette.dart';
 import 'player_cover_actions_sheet.dart';
 import 'spinning_cover_art.dart';
 import 'track_change_switcher.dart';
 
-/// How many lyric rows the portrait cover page shows. The landscape pane takes
-/// whatever space the artwork leaves, so it needs no row count.
-const double _portraitLyricRows = 3;
+const int _legacyLyricRows = 3;
+const int _maxPortraitLyricRows = 5;
+const double _portraitLyricInset = 12;
+const double _portraitLyricLinePadding = 7;
+const double _portraitLyricGap = 10;
+const double _portraitTrackInfoSpace = 106;
 /// The portrait pane sits in a narrower column than the lyrics page, so it
 /// renders the same view at a slightly smaller type size.
 const double _portraitLyricScale = 0.8;
@@ -28,6 +32,7 @@ class AlbumPage extends ConsumerWidget {
     super.key,
     this.wide = false,
     this.phoneLandscape = false,
+    this.fullscreenCover = false,
     this.onOpenLyrics,
     this.onOpenArtist,
     this.openingArtist = false,
@@ -35,6 +40,7 @@ class AlbumPage extends ConsumerWidget {
 
   final bool wide;
   final bool phoneLandscape;
+  final bool fullscreenCover;
   final VoidCallback? onOpenLyrics;
   final VoidCallback? onOpenArtist;
   final bool openingArtist;
@@ -70,13 +76,10 @@ class AlbumPage extends ConsumerWidget {
     });
     final showLyrics =
         !wide && onOpenLyrics != null && miniLyricsEnabled && player.lyricsReady;
-    // Height of the three-row portrait pane, derived from the lyric settings so
-    // it grows with the type size instead of clipping it.
-    // The compact chrome only exists on a phone; when the top bar still shows
-    // the title there, the cover page must not add a second copy of it.
     final compactChrome = MediaQuery.sizeOf(context).width < 600;
-    final portraitLyricHeight =
-        lyricFontSize * _portraitLyricScale * 1.75 * _portraitLyricRows + 12;
+    final portraitLyricRowHeight =
+        lyricFontSize * _portraitLyricScale * 1.2 +
+        2 * _portraitLyricLinePadding + 2;
 
     final metadataKey = track == null
         ? 'album-metadata:loading'
@@ -100,6 +103,7 @@ class AlbumPage extends ConsumerWidget {
           size: size,
           wide: wide,
           showShadow: !phoneLandscape,
+          showImage: !fullscreenCover,
         );
 
         if (phoneLandscape) {
@@ -165,58 +169,113 @@ class AlbumPage extends ConsumerWidget {
         final resolvedCoverSize = coverSize
             .clamp(160.0, maxCoverSize)
             .toDouble();
-        return SingleChildScrollView(
-          physics: const BouncingScrollPhysics(),
-          padding: EdgeInsets.symmetric(vertical: wide ? 8 : 4),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              artwork(resolvedCoverSize),
-              if (showLyrics) ...[
-                const SizedBox(height: 10),
-                SizedBox(
-                  key: const ValueKey('player-cover-lyrics'),
-                  width: resolvedCoverSize,
-                  height: portraitLyricHeight,
-                  child: ClipRect(
-                    child: MediaQuery(
-                      data: MediaQuery.of(context).copyWith(
-                        textScaler: const TextScaler.linear(
-                          _portraitLyricScale,
-                        ),
-                      ),
-                      child: KaraokeLyricsView(
-                        key: const ValueKey('player-cover-lyrics-view'),
-                        lyrics: lyrics,
-                        showTranslation: false,
-                        horizontalPadding: 0,
-                      ),
+        final portrait = !wide && compactChrome;
+        final verticalPadding = wide ? 8.0 : 4.0;
+        final availableHeight = math.max(
+          0.0,
+          constraints.maxHeight - 2 * verticalPadding,
+        );
+        final minPortraitCoverSize = math.min(
+          resolvedCoverSize,
+          constraints.maxWidth * 0.70,
+        );
+        final lyricRoom =
+            availableHeight - _portraitTrackInfoSpace - minPortraitCoverSize -
+            _portraitLyricGap - _portraitLyricInset;
+        final lyricRows = portrait
+            ? (lyricRoom / portraitLyricRowHeight).floor().clamp(
+                1,
+                _maxPortraitLyricRows,
+              )
+            : _legacyLyricRows;
+        final lyricHeight =
+            portraitLyricRowHeight * lyricRows + _portraitLyricInset;
+        final reserveLyrics =
+            portrait && miniLyricsEnabled && onOpenLyrics != null;
+        final artworkSize = reserveLyrics
+            ? (availableHeight - _portraitTrackInfoSpace -
+                    _portraitLyricGap - lyricHeight)
+                .clamp(minPortraitCoverSize, resolvedCoverSize)
+                .toDouble()
+            : resolvedCoverSize;
+
+        final artworkAndLyrics = Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            artwork(artworkSize),
+            if (showLyrics) ...[
+              const SizedBox(height: _portraitLyricGap),
+              SizedBox(
+                key: const ValueKey('player-cover-lyrics'),
+                width: resolvedCoverSize,
+                height: lyricHeight,
+                child: ClipRect(
+                  child: MediaQuery(
+                    data: MediaQuery.of(context).copyWith(
+                      textScaler: const TextScaler.linear(_portraitLyricScale),
+                    ),
+                    child: KaraokeLyricsView(
+                      key: const ValueKey('player-cover-lyrics-view'),
+                      lyrics: lyrics,
+                      showTranslation: false,
+                      horizontalPadding: 0,
+                      lineVerticalPadding: portrait ? _portraitLyricLinePadding : 11,
                     ),
                   ),
                 ),
-              ],
-              if (!wide && compactChrome)
-                _PortraitTrackInfo(
-                  track: track,
-                  width: resolvedCoverSize,
-                  onOpenArtist: onOpenArtist,
-                  openingArtist: openingArtist,
-                ),
-              SizedBox(
-                width: resolvedCoverSize,
-                child: TrackChangeSwitcher(
-                  transitionKey: metadataKey,
-                  incomingOffset: const Offset(0.12, 0),
-                  child: track == null
-                      ? const SizedBox(height: 30)
-                      : _AlbumMetadata(
-                          track: track,
-                          padding: const EdgeInsets.only(top: 6),
-                          leftAligned: true,
-                        ),
-                ),
               ),
             ],
+          ],
+        );
+        final trackInfo = Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (portrait)
+              _PortraitTrackInfo(
+                track: track,
+                width: resolvedCoverSize,
+                onOpenArtist: onOpenArtist,
+                openingArtist: openingArtist,
+              ),
+            SizedBox(
+              width: resolvedCoverSize,
+              child: TrackChangeSwitcher(
+                transitionKey: metadataKey,
+                alignment: portrait ? Alignment.centerLeft : Alignment.center,
+                incomingOffset: const Offset(0.12, 0),
+                child: track == null
+                    ? const SizedBox(height: 30)
+                    : _AlbumMetadata(
+                        track: track,
+                        padding: const EdgeInsets.only(top: 6),
+                        leftAligned: true,
+                      ),
+              ),
+            ),
+          ],
+        );
+        if (portrait) {
+          return Padding(
+            padding: EdgeInsets.symmetric(vertical: verticalPadding),
+            child: Column(
+              children: [
+                Expanded(
+                  child: SingleChildScrollView(
+                    physics: const BouncingScrollPhysics(),
+                    child: artworkAndLyrics,
+                  ),
+                ),
+                trackInfo,
+              ],
+            ),
+          );
+        }
+        return SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
+          padding: EdgeInsets.symmetric(vertical: verticalPadding),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [artworkAndLyrics, trackInfo],
           ),
         );
       },
@@ -248,20 +307,30 @@ class _PortraitTrackInfo extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SizedBox(
-              height: 24,
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  title.isEmpty ? '未知歌曲' : title,
-                  key: const ValueKey('player-header-title'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: playerInk(context),
-                    fontSize: 18,
-                    fontWeight: FontWeight.w500,
-                    height: 1.05,
+            Material(
+              color: Colors.transparent,
+              child: InkWell(
+                key: const ValueKey('player-open-track-search'),
+                borderRadius: BorderRadius.circular(4),
+                onTap: title.isEmpty
+                    ? null
+                    : () => openPlayerTrackSearch(context, title),
+                child: SizedBox(
+                  height: 24,
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      title.isEmpty ? '未知歌曲' : title,
+                      key: const ValueKey('player-header-title'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: playerInk(context),
+                        fontSize: 18,
+                        fontWeight: FontWeight.w500,
+                        height: 1.05,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -305,12 +374,14 @@ class _AlbumArtwork extends ConsumerWidget {
     required this.size,
     required this.wide,
     required this.showShadow,
+    required this.showImage,
   });
 
   final PlayerTrack? track;
   final double size;
   final bool wide;
   final bool showShadow;
+  final bool showImage;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -342,37 +413,39 @@ class _AlbumArtwork extends ConsumerWidget {
                   ),
             child: PlayerCoverAnchor(
               expanded: true,
-              child: TrackChangeSwitcher(
-                transitionKey: artworkKey,
-                incomingOffset: Offset.zero,
-                scaleBegin: 0.88,
-                expand: true,
-                child: track == null
-                    ? _LoadingAlbumArtwork(size: size)
-                    : SpinningCoverArt(
-                        track: track,
-                        size: size,
-                        placeholder: ColoredBox(
-                          color: Colors.white.withValues(alpha: 0.34),
-                          child: Center(
-                            child: Icon(
-                              Icons.album_rounded,
-                              size: 56,
-                              color: playerMuted(context),
-                            ),
-                          ),
-                        ),
-                        boxShadow: showShadow
-                            ? [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.16),
-                                  blurRadius: 28,
-                                  offset: const Offset(0, 18),
+              child: !showImage
+                  ? const SizedBox.expand()
+                  : TrackChangeSwitcher(
+                    transitionKey: artworkKey,
+                    incomingOffset: Offset.zero,
+                    scaleBegin: 0.88,
+                    expand: true,
+                    child: track == null
+                        ? _LoadingAlbumArtwork(size: size)
+                        : SpinningCoverArt(
+                            track: track,
+                            size: size,
+                            placeholder: ColoredBox(
+                              color: Colors.white.withValues(alpha: 0.34),
+                              child: Center(
+                                child: Icon(
+                                  Icons.album_rounded,
+                                  size: 56,
+                                  color: playerMuted(context),
                                 ),
-                              ]
-                            : null,
-                      ),
-              ),
+                              ),
+                            ),
+                            boxShadow: showShadow
+                                ? [
+                                    BoxShadow(
+                                      color: Colors.black.withValues(alpha: 0.16),
+                                      blurRadius: 28,
+                                      offset: const Offset(0, 18),
+                                    ),
+                                  ]
+                                : null,
+                          ),
+                  ),
             ),
           ),
         ),

@@ -141,6 +141,7 @@ class LyricLineTile extends ConsumerWidget {
     required this.distance,
     required this.blurSuppressed,
     required this.showTranslation,
+    this.verticalPadding = 11,
     required this.anchorMs,
     required this.playing,
     required this.buffering,
@@ -154,6 +155,7 @@ class LyricLineTile extends ConsumerWidget {
   final int distance;
   final ValueListenable<bool> blurSuppressed;
   final bool showTranslation;
+  final double verticalPadding;
   final ValueListenable<int> anchorMs;
   final ValueListenable<bool> playing;
   final ValueListenable<bool> buffering;
@@ -295,7 +297,7 @@ class LyricLineTile extends ConsumerWidget {
 
     if (!line.hasLineTiming) {
       return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 11),
+        padding: EdgeInsets.symmetric(vertical: verticalPadding),
         child: lineContent,
       );
     }
@@ -320,7 +322,7 @@ class LyricLineTile extends ConsumerWidget {
         margin: const EdgeInsets.symmetric(vertical: 1),
         padding: EdgeInsets.symmetric(
           horizontal: selected ? _kLyricSelectionHorizontalPadding : 0,
-          vertical: 11,
+          vertical: verticalPadding,
         ),
         alignment: Alignment.centerLeft,
         decoration: BoxDecoration(

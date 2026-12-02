@@ -45,6 +45,10 @@ class SearchPage extends ConsumerStatefulWidget {
     required ValueChanged<MusicInfo> this.onSongSelected,
   });
 
+  const SearchPage.songSearch({super.key, required String this.initialKeyword})
+    : initialSource = MusicSource.all,
+      onSongSelected = null;
+
   final String? initialKeyword;
   final MusicSource? initialSource;
   final ValueChanged<MusicInfo>? onSongSelected;
@@ -60,7 +64,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
   Iterable<Widget> _lastSuggestionWidgets = const <Widget>[];
   AppToastHandle? _searchErrorToast;
 
-  bool get _pickingSong => widget.onSongSelected != null;
+  bool get _standalone => widget.initialKeyword != null;
 
   @override
   void initState() {
@@ -69,7 +73,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     _resultsScrollController = ScrollController();
     _controller.text =
         widget.initialKeyword ?? ref.read(searchControllerProvider).keyword;
-    if (_pickingSong) {
+    if (_standalone) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         final enabled = ref.read(settingsProvider).enabledSearchSources;
@@ -173,7 +177,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     if (_controller.isAttached && _controller.isOpen) {
       _controller.closeView(query);
     }
-    if (!_pickingSong) _dismissTransientRoutes();
+    if (!_standalone) _dismissTransientRoutes();
     _releaseSearchFocus();
 
     final startState = ref.read(searchControllerProvider);
@@ -220,12 +224,12 @@ class _SearchPageState extends ConsumerState<SearchPage> {
       _handleSearchStateChanged,
     );
 
-    if (!_pickingSong) _syncToolbarState(state);
+    if (!_standalone) _syncToolbarState(state);
 
     final content = RepaintBoundary(
       child: Column(
         children: [
-          if (!_pickingSong)
+          if (!_standalone)
             // 发现区路由不占顶栏空间，打开详情时保持导航器高度。
             const ShellSectionHeader(title: '发现', compact: true, fontSize: 22),
           Padding(
@@ -235,14 +239,14 @@ class _SearchPageState extends ConsumerState<SearchPage> {
               onSubmitted: (v) => _runSearch(keyword: v),
               loading: state.loading,
               suggestionsBuilder: _buildSuggestionTiles,
-              onClear: _returnToDiscovery,
-              pickingSong: _pickingSong,
+              onClear: _clearSearch,
+              standalone: _standalone,
             ),
           ),
-          if (_pickingSong || state.isSearchActive) ...[
+          if (_standalone || state.isSearchActive) ...[
             const SourceFilterChips(),
             const SizedBox(height: 4),
-            if (state.resultCount == 0 && !_pickingSong)
+            if (state.resultCount == 0 && !_standalone)
               const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 12),
                 child: Align(
@@ -258,6 +262,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                 onPlayItem: _play,
                 onAddToPlaylist: (music) =>
                     addMusicToChosenPlaylist(context, ref, music),
+                standalone: _standalone,
                 onSongSelected: widget.onSongSelected,
               ),
             ),
@@ -268,8 +273,14 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     );
 
     return Scaffold(
-      appBar: _pickingSong ? AppBar(title: const Text('选择匹配歌曲')) : null,
-      body: _pickingSong
+      appBar: _standalone
+          ? AppBar(
+              title: Text(
+                widget.onSongSelected == null ? '搜索歌曲' : '选择匹配歌曲',
+              ),
+            )
+          : null,
+      body: _standalone
           ? Stack(
               children: [
                 content,
@@ -304,13 +315,17 @@ class _SearchPageState extends ConsumerState<SearchPage> {
       for (final result in results)
         ?PlaylistTrack.fromMusicInfo(result).toQueueEntry(playlistId: 'search'),
     ];
-    openPlayer(context, returnLocation: '/');
-    await ref
-        .read(playerControllerProvider.notifier)
-        .playFromPlaylistQueue(entry, queue);
+    final player = ref.read(playerControllerProvider.notifier);
+    if (_standalone) {
+      if (ModalRoute.isCurrentOf(context) != true) return;
+      Navigator.of(context).pop();
+    } else {
+      openPlayer(context, returnLocation: '/');
+    }
+    await player.playFromPlaylistQueue(entry, queue);
   }
 
-  void _returnToDiscovery() {
+  void _clearSearch() {
     _controller.clear();
     if (_controller.isAttached && _controller.isOpen) {
       _controller.closeView('');
@@ -344,7 +359,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
 
   SearchToolbarState _toolbarState(SearchState state) {
     final hasResults = state.resultCount > 0 &&
-        (!_pickingSong || state.error == null);
+        (!_standalone || state.error == null);
     final canPrev = state.page > 1;
     return SearchToolbarState(
       visible: hasResults || canPrev,
@@ -406,8 +421,11 @@ class _SearchPageState extends ConsumerState<SearchPage> {
   }
 
   MusicSource _sourceForSearchRequest(SearchState state) {
-    if (_pickingSong || state.isSearchActive ||
-        state.category != SearchCategory.songs) return state.source;
+    if (_standalone ||
+        state.isSearchActive ||
+        state.category != SearchCategory.songs) {
+      return state.source;
+    }
     final discoverySource = ref.read(selectedDiscoverySourceProvider);
     final enabled = ref.read(settingsProvider).enabledSearchSources;
     if (enabled.contains(discoverySource)) return discoverySource;
@@ -424,14 +442,14 @@ class _NativeSearchField extends StatelessWidget {
     required this.onClear,
     required this.loading,
     required this.suggestionsBuilder,
-    required this.pickingSong,
+    required this.standalone,
   });
 
   final material.SearchController controller;
   final ValueChanged<String> onSubmitted;
   final VoidCallback onClear;
   final bool loading;
-  final bool pickingSong;
+  final bool standalone;
   final Future<Iterable<Widget>> Function(
     BuildContext context,
     material.SearchController controller,
@@ -464,7 +482,7 @@ class _NativeSearchField extends StatelessWidget {
     return SearchAnchor.bar(
       searchController: controller,
       isFullScreen: false,
-      barHintText: pickingSong ? '搜索歌名、歌手或专辑' : '搜索歌曲、歌手、专辑',
+      barHintText: standalone ? '搜索歌名、歌手或专辑' : '搜索歌曲、歌手、专辑',
       barLeading: Icon(
         Icons.search_rounded,
         color: scheme.onSurfaceVariant,
@@ -858,6 +876,7 @@ class _ResultsArea extends StatelessWidget {
     required this.onTapItem,
     required this.onPlayItem,
     required this.onAddToPlaylist,
+    required this.standalone,
     this.onSongSelected,
   });
 
@@ -866,11 +885,11 @@ class _ResultsArea extends StatelessWidget {
   final ValueChanged<MusicInfo> onTapItem;
   final ValueChanged<MusicInfo> onPlayItem;
   final ValueChanged<MusicInfo> onAddToPlaylist;
+  final bool standalone;
   final ValueChanged<MusicInfo>? onSongSelected;
 
   @override
   Widget build(BuildContext context) {
-    final pickingSong = onSongSelected != null;
     final artists = state.category == SearchCategory.artists;
     final albums = state.category == SearchCategory.albums;
     if (artists && !MusicApi.artistSources.contains(state.source)) {
@@ -882,10 +901,10 @@ class _ResultsArea extends StatelessWidget {
         compact: true,
       );
     }
-    if (state.loading && (pickingSong || state.response == null)) {
+    if (state.loading && (standalone || state.response == null)) {
       return _SearchLoadingStatus(artistSource: artists ? state.source : null);
     }
-    if (pickingSong && state.error != null) {
+    if (standalone && state.error != null) {
       return const _CenterStatus(
         icon: Icons.manage_search_rounded,
         title: '搜索失败',
@@ -898,7 +917,9 @@ class _ResultsArea extends StatelessWidget {
       return _CenterStatus(
         art: const _SearchPreludeArt(),
         title: '即刻开始搜索',
-        subtitle: pickingSong ? '输入歌名、歌手或专辑' : '输入歌名、歌手或专辑，发现可播放与下载的版本',
+        subtitle: standalone
+            ? '输入歌名、歌手或专辑'
+            : '输入歌名、歌手或专辑，发现可播放与下载的版本',
       );
     }
     if (state.resultCount == 0) {
@@ -920,7 +941,7 @@ class _ResultsArea extends StatelessWidget {
         12,
         0,
         12,
-        pickingSong
+        standalone
             ? 86 + MediaQuery.paddingOf(context).bottom
             : ShellBottomArea.contentPadding(context, 156),
       ),
@@ -931,7 +952,7 @@ class _ResultsArea extends StatelessWidget {
         if (index == 0) {
           return Row(
             children: [
-              if (!pickingSong) ...[
+              if (!standalone) ...[
                 const SizedBox(width: 162, child: SearchCategoryChips()),
                 const SizedBox(width: 8),
               ],

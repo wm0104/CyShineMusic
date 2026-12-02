@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/storage/settings_store.dart';
+import '../../../core/ui/cover_image_source.dart';
 import '../../../theme/app_theme.dart';
 import '../player_controller.dart';
 import '../flowing_light_background.dart';
 import 'player_palette.dart';
 import 'player_control_color.dart';
+import 'spinning_cover_art.dart';
 import 'track_change_switcher.dart';
 
 class ImmersiveBackground extends ConsumerWidget {
@@ -55,6 +57,69 @@ class ImmersiveBackground extends ConsumerWidget {
                 ),
         ),
       ],
+    );
+  }
+}
+
+/// Places the original-resolution art over the existing blurred backdrop.
+class FullscreenCover extends ConsumerWidget {
+  const FullscreenCover({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final track = ref.watch(playerControllerProvider.select((state) => state.track));
+    final coverUrl = CoverImageSource.normalizeUrl(track?.coverUrl, size: 1200);
+    final coverBytes = track?.coverBytes;
+    return LayoutBuilder(
+      builder: (context, constraints) => Stack(
+        key: const ValueKey('player-fullscreen-cover'),
+        fit: StackFit.expand,
+        children: [
+          ColoredBox(color: Colors.black.withValues(alpha: 0.54)),
+          if (coverUrl != null || (coverBytes?.isNotEmpty ?? false))
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              // Fade the sharp art into the backdrop around the last lyric rows.
+              height: constraints.maxHeight * 0.70,
+              child: ShaderMask(
+                blendMode: BlendMode.dstIn,
+                shaderCallback: (bounds) => const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Colors.black, Colors.black, Colors.transparent],
+                  stops: [0, 0.86, 1],
+                ).createShader(bounds),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    TrackChangeSwitcher(
+                      transitionKey: (track?.id, coverUrl, coverBytes),
+                      incomingOffset: Offset.zero,
+                      expand: true,
+                      child: PlayerArtworkImage(
+                        url: coverUrl,
+                        bytes: coverBytes,
+                        placeholder: const SizedBox.expand(),
+                      ),
+                    ),
+                    const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Color(0xA6000000), Colors.transparent],
+                          stops: [0.1, 0.32],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

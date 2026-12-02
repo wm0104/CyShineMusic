@@ -138,7 +138,7 @@ class _PlayerCoverActionsSheet extends ConsumerWidget {
         id: 'mini-lyrics',
         icon: Icons.subtitles_rounded,
         title: '显示迷你歌词',
-        subtitle: wide ? '仅在手机播放封面页显示' : '在封面页左下角显示三行歌词',
+        subtitle: wide ? '仅在手机播放封面页显示' : '在封面页显示迷你歌词',
         enabled: true,
         onTap: () => unawaited(
           ref.read(settingsProvider.notifier).setShowMiniLyrics(!miniLyrics),

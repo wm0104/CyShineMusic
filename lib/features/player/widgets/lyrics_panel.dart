@@ -8,6 +8,7 @@ import '../lyrics_translation_provider.dart';
 import '../player_controller.dart';
 import 'karaoke_lyrics_view.dart';
 import 'lyric_style_sheet.dart';
+import 'player_action_pill.dart';
 import 'player_layout.dart';
 import 'player_palette.dart';
 import 'track_change_switcher.dart';
@@ -132,7 +133,7 @@ class _LyricSizePill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ink = playerInk(context);
-    return _LyricActionPill(
+    return PlayerActionPill(
       tooltip: '歌词字号',
       onTap: onTap,
       child: Row(
@@ -195,7 +196,7 @@ class _LyricsTranslationToggle extends StatelessWidget {
         ? Duration.zero
         : AppMotion.medium;
     final buttonText = _buttonText;
-    return _LyricActionPill(
+    return PlayerActionPill(
       tooltip: _tooltipMessage,
       highlighted: showTranslation,
       onTap: onTap,
@@ -245,50 +246,6 @@ class _LyricsTranslationToggle extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _LyricActionPill extends StatelessWidget {
-  const _LyricActionPill({
-    required this.tooltip,
-    required this.onTap,
-    required this.child,
-    this.highlighted = true,
-  });
-
-  final String tooltip;
-  final VoidCallback onTap;
-  final Widget child;
-  final bool highlighted;
-
-  @override
-  Widget build(BuildContext context) {
-    final duration = MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : AppMotion.medium;
-    return Tooltip(
-      message: tooltip,
-      child: AnimatedContainer(
-        duration: duration,
-        curve: AppMotion.emphasized,
-        decoration: BoxDecoration(
-          color: playerInk(context).withValues(alpha: highlighted ? 0.11 : 0.06),
-          borderRadius: BorderRadius.circular(999),
-        ),
-        child: Material(
-          color: Colors.transparent,
-          borderRadius: BorderRadius.circular(999),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-              child: child,
-            ),
-          ),
-        ),
       ),
     );
   }
