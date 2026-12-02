@@ -115,6 +115,7 @@ class AlbumPage extends ConsumerWidget {
           wide: wide,
           showShadow: !phoneLandscape,
           showImage: !hideCover,
+          coverKey: coverKey,
         );
 
         if (phoneLandscape) {
@@ -387,6 +388,7 @@ class _AlbumArtwork extends ConsumerWidget {
     required this.wide,
     required this.showShadow,
     required this.showImage,
+    this.coverKey,
   });
 
   final PlayerTrack? track;
@@ -394,6 +396,7 @@ class _AlbumArtwork extends ConsumerWidget {
   final bool wide;
   final bool showShadow;
   final bool showImage;
+  final Key? coverKey;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
